@@ -128,30 +128,38 @@ Registry of notebooks where datasets, clauses, and transformations are defined.
 | `notebook_extension` | The file extension of the notebook (e.g., `.sql`, `.py`). | - | - |
 | `notebook_language` `| The list of the programming language used in the notebook. | - | - |
 
-#### approach for creating a temporary view for a notebook
+#### Approach for creating a temporary view for a `Notebook`
 
-Determine the notebook that is being parsed and extract its metadata, including the notebook path, name, extension, and programming language used. This information is crucial for tracking the source of transformations and datasets within the technical data lineage model.
+1. **Identify the notebook.** Determine the notebook that is being parsed.
 
-<details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for a notebook:</i></summary>
+2. **Extract the notebook path.** Capture the complete path of the notebook file.
 
-```sql
-    /* -------- */
-    /* Notebook */
-    /* -------- */
-    create or replace temporary view tmp_notebook as select nbk.notebook_path, nbk.notebook_name, nbk.notebook_extension, nbk.notebook_language from ( values 
-        -------------------------------------------------------------------
-        (   /* Property name      -- Property Value */
-            /* notebook_path      */ '/path/to/notebook1',
-            /* notebook_name      */ 'notebook1',
-            /* notebook_extension */ '.sql',
-            /* notebook_language  */ 'SQL'
-        )
-        -------------------------------------------------------------------
-    ) as nbk (notebook_path, notebook_name, notebook_extension, notebook_language);
+3. **Extract the notebook name.** Capture the notebook file name without the file extension.
 
-```
+4. **Extract the notebook metadata.** Determine the file extension and the programming language used by the notebook.
 
-</details>
+5. **Generate the temporary view.** Create or replace `tmp_notebook` with the extracted `notebook_path`, `notebook_name`, `notebook_extension`, and `notebook_language` values.
+
+    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for a notebook:</i></summary>
+
+    ```sql
+        /* -------- */
+        /* Notebook */
+        /* -------- */
+        create or replace temporary view tmp_notebook as select nbk.notebook_path, nbk.notebook_name, nbk.notebook_extension, nbk.notebook_language from ( values 
+            -------------------------------------------------------------------
+            (   /* Property name      -- Property Value */
+                /* notebook_path      */ '/path/to/notebook1',
+                /* notebook_name      */ 'notebook1',
+                /* notebook_extension */ '.sql',
+                /* notebook_language  */ 'SQL'
+            )
+            -------------------------------------------------------------------
+        ) as nbk (notebook_path, notebook_name, notebook_extension, notebook_language);
+
+    ```
+
+    </details>
 
 ### `dataset`
 
@@ -162,13 +170,118 @@ Generic registry of every dataset (table/view) known to the lineage model, regar
 | `dataset_key` | Unique identifier of the dataset. | PK | - |
 | `dataset_table_id` | The Table ID used to uniquely identify the underlying Unity Catalog table/view. | - | - |
 | `dataset_name` | The descriptive name of the dataset. | - | - |
-| `dataset_type` | The type of dataset, e.g. `table`, `view`, `CTE` or `sub-query`. | - | - |
-| `dataset_nature` | The nature of the dataset, e.g. whether it is a `Temporary` or `Persistent` dataset. | - | - |
-| `dataset_table_name` | The physical catalog table/view name. | - | - |
-| `dataset_table_catalog` | The Unity Catalog catalog name of the dataset. | - | - |
+| `dataset_type` | The type of dataset, e.g. `table`, `view`, `cte` or `sub-query`.<br><br>***table***: If the dataset is a physical table, if this cannot be directly de-duced from the notebook, and also not from notebooks with in the same src-folder structure, utilized Unity Catalog `system.information_schema.table`;<br><br>***view***: If the dataset is a physical view, if this cannot be directly de-duced from the notebook, and also not from notebooks with in the same src-folder structure, utilized Unity Catalog `system.information_schema.table`; | - | - |
+| `dataset_nature` | The nature of the dataset, e.g. whether it is a `Inbound`, `Temporary` or `Persistent` dataset.<br><br>***inbound***: if dataset is used as source only, mean it is NOT populated or updated in the notebook being parsed. Next to being directly referenced, if is commen pattern to `create or replace (temporary) view` or `create or replace table` in the notebook, these `temporary`-table/view object are dropped in the notebook self or in a related notebook as being part of a job. If naming convention are followed these start with `get_` or `inb_` as prefix. This practice lead to shorter names, catalog and schema can then be omitted, with clean queries as a result, especialy when `inbound`-dataset are referenced multiple times in the notebook. The `inbound`-datasets are typically used as source datasets for transformations, and they are not modified or created within the notebook itself. Filtering is allowed and `temporary` persisting them as well perfomance improvements;<br><br>***persistent***: is a table or view that should remain after the processing is done, these datasets should NOT start with `get_`, `inb_`, `tmp_` or `cte_`, for these prefixes have other purposes. Next these should be created or updated in the notebook, e.g. they are target `datasets`. If dataset with previously mentioned prefixes, have NOT clean clean up operation to remove them, then add warning record to modelling warnings;<br><br>***temporary***: These are dataset with the prefix `tmp_` or `cte_`, regardsless if it is a table or (temporary) view. should a `temporary view` be created without this prefix, then add warning record to modelling warnings. Should a `view` or `table` be created with this prefix and NOT be removed in clean up operation, then add warning record to modelling warnings. These datasets are typically used as intermediate datasets in transformations, and they are not intended to persist beyond the scope of the notebook execution. Dataset that start with `cte` should always be part of a `with`-statement and thus only exist during runtime of the notebook. Should a table or view be created with the prefix `cte_` and NOT be part of a `with`-statement, then add warning record to modelling warnings.| - | - |
+| `dataset_table_name` | The physical catalog table/view name.  | - | - |
+| `dataset_table_scehma` | The physical catalog schema name; The schema of the table associated with the dataset, IF non is found directly determine it from the `use schema` statement; alternatively use sql statment `select current_schema()` to determine the schema. Should the `dataset_type` be `cte` of `sub-query` not value is required.  | - | - |
+| `dataset_table_catalog` | The Unity Catalog catalog name of the dataset; The catalog of the table associated with the dataset, IF non is found directly determine it from the `use catalog` statement. alternatively use sql statment `select current_catalog()` to determine the catalog. Should the `dataset_type` be `cte` of `sub-query` not value is required. | - | - |
 | `dataset_cte_of_dataset_key` | Identifies the dataset that this dataset is a CTE of. | FK | `dataset.dataset_key` |
 | `is_target_dataset` | Indicates whether this dataset is used as a target in any transformation. | - | - |
 | `is_source_dataset` | Indicates whether this dataset is used as a source in any transformation. | - | - |
+
+#### Approach for creating a temporary view for a `datasets`
+
+1. **Inventory the datasets.** Identify every table and view referenced by the notebook and create a dataset entry for each one. Record the dataset name and retain it for the lineage analysis.
+
+2. **Analyze transformations.** Review all SQL statements that create, populate, update, insert into, merge into, or otherwise transform datasets. Use the transformations to determine how data flows between source and target datasets.
+
+3. **Add CTE datasets.** For every `WITH` statement, add each defined CTE to the dataset list. Set `dataset_cte_of_dataset_key` to the key of the parent dataset when the CTE is derived from that dataset.
+
+4. **Add sub-query datasets.** For every sub-query used by a transformation, add it to the dataset list. Set `dataset_cte_of_dataset_key` to the key of the parent dataset when the sub-query is derived from that dataset.
+
+5. **Classify each dataset.** Determine `dataset_type` as `table`, `view`, `cte`, or `sub-query`. Determine `dataset_nature` from the dataset's naming convention and usage, such as `inbound`, `temporary`, or `persistent`.
+
+6. **Resolve the physical location.** Populate `dataset_table_name`, `dataset_table_schema`, and `dataset_table_catalog` for each physical table or view. Use explicit catalog and schema declarations first, and fall back to the notebook context or Unity Catalog defaults only when necessary.
+
+7. **Set dataset roles.** Determine whether each dataset is used as a source or target in a transformation. Populate `is_source_dataset` and `is_target_dataset` accordingly.
+
+8. **Create the temporary view.** Generate a SQL statement that creates a temporary view containing all datasets with their metadata. This view will serve as the basis for lineage analysis and further processing.
+
+    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for a notebook:</i></summary>
+
+    ```sql
+        /* -------- */
+        /* Datasets */
+        /* -------- */
+        create or replace temporary view tmp_dataset as select dst.dataset_key, dst.dataset_name, dst.dataset_type, dst.dataset_nature, dst.dataset_table_name, dst.dataset_table_catalog, dst.dataset_table_schema, dst.dataset_cte_of_dataset_key, dst.is_target_dataset, dst.is_source_dataset from ( values 
+                -------------------------------------------------------------------
+                (
+                    /* dataset_key                */ 1,
+                    /* dataset_name               */ 'dataset1',
+                    /* dataset_type               */ 'table',
+                    /* dataset_nature             */ 'inbound',
+                    /* dataset_table_name         */ 'table1',
+                    /* dataset_table_catalog      */ 'catalogx',
+                    /* dataset_table_schema       */ 'schemax',
+                    /* dataset_cte_of_dataset_key */ null,
+                    /* is_target_dataset          */ false,
+                    /* is_source_dataset          */ true
+                ),
+                (
+                    /* dataset_key                */ 2,
+                    /* dataset_name               */ 'dataset2',
+                    /* dataset_type               */ 'view',
+                    /* dataset_nature             */ 'persistent',
+                    /* dataset_table_name         */ 'view2',
+                    /* dataset_table_catalog      */ 'catalog2',
+                    /* dataset_table_schema       */ 'schema2',
+                    /* dataset_cte_of_dataset_key */ null,
+                    /* is_target_dataset          */ true,
+                    /* is_source_dataset          */ true
+                ),
+                (
+                    /* dataset_key                */ 3,
+                    /* dataset_name               */ 'dataset3',
+                    /* dataset_type               */ 'view',
+                    /* dataset_nature             */ 'temporary',
+                    /* dataset_table_name         */ 'tmp_view3',
+                    /* dataset_table_catalog      */ 'catalog2',
+                    /* dataset_table_schema       */ 'schema2',
+                    /* dataset_cte_of_dataset_key */ null,
+                    /* is_target_dataset          */ true,
+                    /* is_source_dataset          */ true
+                ),
+                (
+                    /* dataset_key                */ 4,
+                    /* dataset_name               */ 'dataset4',
+                    /* dataset_type               */ 'cte',
+                    /* dataset_nature             */ 'cte',
+                    /* dataset_table_name         */ 'cte_dataset4',
+                    /* dataset_table_catalog      */ 'catalog1',
+                    /* dataset_table_schema       */ 'schema1',
+                    /* dataset_cte_of_dataset_key */ 1,
+                    /* is_target_dataset          */ false,
+                    /* is_source_dataset          */ false
+                ),
+                (
+                    /* dataset_key                */ 5,
+                    /* dataset_name               */ 'dataset5',
+                    /* dataset_type               */ 'cte',
+                    /* dataset_nature             */ 'cte',
+                    /* dataset_table_name         */ 'cte_dataset5',
+                    /* dataset_table_catalog      */ 'catalog2',
+                    /* dataset_table_schema       */ 'schema2',
+                    /* dataset_cte_of_dataset_key */ 2,
+                    /* is_target_dataset          */ false,
+                    /* is_source_dataset          */ false
+                ),
+                (
+                    /* dataset_key                */ 6,
+                    /* dataset_name               */ 'dataset6',
+                    /* dataset_type               */ 'table',
+                    /* dataset_nature             */ 'persistent',
+                    /* dataset_table_name         */ 'table6',
+                    /* dataset_table_catalog      */ 'catalog3',
+                    /* dataset_table_schema       */ 'schema3',
+                    /* dataset_cte_of_dataset_key */ null,
+                    /* is_target_dataset          */ true,
+                    /* is_source_dataset          */ true
+                )
+                -------------------------------------------------------------------
+            ) as dst (dataset_key, dataset_name, dataset_type, dataset_nature, dataset_table_name, dataset_table_catalog, dataset_table_schema, dataset_cte_of_dataset_key, is_target_dataset, is_source_dataset);
+    ```
+
+    </details>
 
 #### `source_dataset`
 
@@ -196,11 +309,73 @@ Generic registry of every attribute (column) belonging to a `dataset`, regardles
 |--------|-------------|-----|------------|
 | `dataset_key` | Identifies the dataset this attribute belongs to. | FK | `dataset.dataset_key` |
 | `attribute_key` | Unique identifier of the attribute. | PK | - |
-| `attribute_column_id` | The ordinal/technical ID of the column in the underlying table/view. | - | - |
 | `attribute_column_name` | The physical column name. | - | - |
 | `attribute_ordering` | The ordering position of the attribute/column within its dataset. | - | - |
 | `is_target_attribute` | Indicates whether this attribute is used as a target in any transformation. | - | - |
 | `is_source_attribute` | Indicates whether this attribute is used as a source in any transformation. | - | - |
+
+#### Approach for creating a temporary view for `attributes`
+
+1. **Identify the attributes.** Review every dataset in `tmp_dataset` and identify the columns used or produced by its SQL transformations.
+
+2. **Map attributes to datasets.** Create one attribute record for every physical or derived column and set `dataset_key` to the key of its parent dataset.
+
+3. **Assign attribute keys.** Generate a unique `attribute_key` for each attribute record.
+
+4. **Resolve physical column metadata.** Populate `attribute_column_name` with its physical column name.
+
+5. **Set attribute ordering.** Populate `attribute_ordering` with the column's position in the dataset, starting with the first column in the desired ordering sequence.
+
+6. **Determine source attributes.** Set `is_source_attribute` to `true` when the column is read by a transformation, such as in a `FROM`, `JOIN`, `WHERE`, `SELECT`, `GROUP BY`, or `HAVING` clause.
+
+7. **Determine target attributes.** Set `is_target_attribute` to `true` when the column is created or updated by a transformation, such as in an `INSERT`, `UPDATE`, `MERGE`, CTE output, sub-query output or the `SELECT`-clause of a `create table/view as select`-statement.
+
+8. **Generate the temporary view.** Create or replace `tmp_attribute` with all attribute metadata and source/target indicators.
+
+    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for attributes:</i></summary>
+
+    ```sql
+        /* ---------- */
+        /* Attributes */
+        /* ---------- */
+        create or replace temporary view tmp_attribute as
+        select
+            att.dataset_key,
+            att.attribute_key,
+            att.attribute_column_name,
+            att.attribute_ordering,
+            att.is_target_attribute,
+            att.is_source_attribute
+        from (
+            values
+                (
+                    /* dataset_key          */ 1,
+                    /* attribute_key        */ 1001,
+                    /* attribute_column_name*/ 'customer_id',
+                    /* attribute_ordering   */ 1,
+                    /* is_target_attribute  */ false,
+                    /* is_source_attribute  */ true
+                ),
+                (
+                    /* dataset_key          */ 2,
+                    /* attribute_key        */ 2001,
+                    /* attribute_column_name*/ 'customer_id',
+                    /* attribute_ordering   */ 1,
+                    /* is_target_attribute  */ true,
+                    /* is_source_attribute  */ true
+                )
+        ) as att (
+            dataset_key,
+            attribute_key,
+            attribute_column_id,
+            attribute_column_name,
+            attribute_ordering,
+            is_target_attribute,
+            is_source_attribute
+        );
+    ```
+
+    </details>
 
 #### `source_attribute`
 
@@ -235,9 +410,147 @@ Represents a single data transformation statement (insert, update, delete, merge
 | `transformation_group` | If transformation belongs to a single SQL statement which contains multiple transformations, this column will contain the group identifier. Think of `unions`, `ctes` or the `when`-clauses of `merge`-statements. | - | - |
 | `sql_part_of_transformation` | The raw SQL text of the transformation. | - | - |
 
+#### Approach for creating a temporary view for `transformations`
+
+1. **Identify target transformations.** Review every SQL statement that creates, inserts, updates, deletes, merges, or otherwise populates a target dataset.
+
+2. **Map transformations to target datasets.** Resolve the target table or view and set `target_dataset_key` to the key of the corresponding target-dataset role record.
+
+3. **Assign transformation keys.** Generate a unique `transformation_key` for each identified transformation.
+
+4. **Determine the transformation type.** Set `transformation_type` to `create`, `insert`, `update`, `delete`, `merge`, `cte`, or another value supported by the lineage model. Preserve the original SQL statement type.
+
+5. **Set processing order.** Assign `transformation_order` according to the transformation's execution or processing position for the target dataset. Start at `1` unless another existing sequence is required.
+
+6. **Identify unions.** Set `is_part_of_union` to `true` when the transformation belongs to a `UNION` or `UNION ALL` operation. Set `union_type` to `union` or `union all` for those transformations and leave it as `null` otherwise.
+
+7. **Set the transformation group.** Assign `transformation_group` to transformations that belong to the same SQL statement or logical group, such as CTE branches, union branches, or `MERGE` `WHEN` clauses. Otherwise set it to `null`.
+
+8. **Preserve the transformation SQL.** Populate `sql_part_of_transformation` with the exact SQL fragment that implements the transformation, while preserving important formatting and identifiers.
+
+9. **Generate the temporary view.** Create or replace `tmp_transformation` with the target dataset, key, type, order, union metadata, group, and SQL text fields.
+
+    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for transformations:</i></summary>
+
+    ```sql
+        /* --------------- */
+        /* Transformations */
+        /* --------------- */
+        create or replace temporary view tmp_transformation as
+        select
+            trn.target_dataset_key,
+            trn.transformation_key,
+            trn.transformation_type,
+            trn.transformation_order,
+            trn.is_part_of_union,
+            trn.union_type,
+            trn.transformation_group,
+            trn.sql_part_of_transformation
+        from (
+            values
+            -------------------------------------------------------------------
+                (
+                    /* target_dataset_key         */ 1,
+                    /* transformation_key         */ 1001,
+                    /* transformation_type        */ 'insert',
+                    /* transformation_order       */ 1,
+                    /* is_part_of_union           */ false,
+                    /* union_type                 */ null,
+                    /* transformation_group       */ null,
+                    /* sql_part_of_transformation */ 'SELECT * FROM dataset2'
+                ),
+                (
+                    /* target_dataset_key         */ 2,
+                    /* transformation_key         */ 1002,
+                    /* transformation_type        */ 'insert',
+                    /* transformation_order       */ 1,
+                    /* is_part_of_union           */ false,
+                    /* union_type                 */ null,
+                    /* transformation_group       */ null,
+                    /* sql_part_of_transformation */ 'SELECT * FROM dataset3'
+                ),
+                (
+                    /* target_dataset_key         */ 3,
+                    /* transformation_key         */ 1003,
+                    /* transformation_type        */ 'insert',
+                    /* transformation_order       */ 1,
+                    /* is_part_of_union           */ true,
+                    /* union_type                 */ 'union all',
+                    /* transformation_group       */ 'group1',
+                    /* sql_part_of_transformation */ 'SELECT * FROM dataset4'
+                ),
+                (
+                    /* target_dataset_key         */ 3,
+                    /* transformation_key         */ 1004,
+                    /* transformation_type        */ 'insert',
+                    /* transformation_order       */ 2,
+                    /* is_part_of_union           */ true,
+                    /* union_type                 */ 'union all',
+                    /* transformation_group       */ 'group1',
+                    /* sql_part_of_transformation */ 'SELECT * FROM dataset6'
+                ),
+                (
+                    /* target_dataset_key         */ 5,
+                    /* transformation_key         */ 1005,
+                    /* transformation_type        */ 'cte',
+                    /* transformation_order       */ 1,
+                    /* is_part_of_union           */ false,
+                    /* union_type                 */ null,
+                    /* transformation_group       */ null,
+                    /* sql_part_of_transformation */ 'SELECT * FROM dataset8'
+                ),
+                (
+                    /* target_dataset_key         */ 6,
+                    /* transformation_key         */ 1006,
+                    /* transformation_type        */ 'cte',
+                    /* transformation_order       */ 2,
+                    /* is_part_of_union           */ false,
+                    /* union_type                 */ null,
+                    /* transformation_group       */ null,
+                    /* sql_part_of_transformation */ 'SELECT * FROM dataset9'
+                ),
+                (
+                    /* target_dataset_key         */ 7,
+                    /* transformation_key         */ 1007,
+                    /* transformation_type        */ 'update',
+                    /* transformation_order       */ 1,
+                    /* is_part_of_union           */ false,
+                    /* union_type                 */ null,
+                    /* transformation_group       */ null,
+                    /* sql_part_of_transformation */ 'UPDATE dataset7 SET status = dataset10.status FROM dataset10 WHERE dataset7.id = dataset10.id'
+                ),
+                (
+                    /* target_dataset_key         */ 8,
+                    /* transformation_key         */ 1008,
+                    /* transformation_type        */ 'merge',
+                    /* transformation_order       */ 1,
+                    /* is_part_of_union           */ false,
+                    /* union_type                 */ null,
+                    /* transformation_group       */ 'merge_group1',
+                    /* sql_part_of_transformation */ 'MERGE INTO dataset8 AS target USING dataset11 AS source ON target.id = source.id WHEN MATCHED THEN UPDATE SET status = source.status'
+                )
+            -------------------------------------------------------------------
+        ) as trn (
+            target_dataset_key,
+            transformation_key,
+            transformation_type,
+            transformation_order,
+            is_part_of_union,
+            union_type,
+            transformation_group,
+            sql_part_of_transformation
+        );
+    ```
+
+    </details>
+
 ### `clause`
 
-Represents an individual SQL clause (select/from/where/group by/having) belonging to a `transformation`. Other clause types like `delete`, `update`, and `merge` are also represented here. But also the FROM clause is treated specially as it can reference multiple source datasets. SELECT clauses are split into individual columns for more granular lineage tracking. `WHERE`, `GROUP BY` and `HAVING` clauses are separated in individuals records.
+Represents an individual SQL clause (select/from/where/group by/having) belonging to a `transformation`. Other clause types such as `delete`, `update`, and `merge` are also represented. The `FROM` clause is treated specially because it can reference multiple source datasets. `SELECT` clauses are split into individual columns or expressions for more granular lineage tracking. `WHERE`, `GROUP BY`, and `HAVING` clauses are stored as single records.
+
+For `UPDATE` statements, each individual column assignment in the `SET` clause is stored as a separate record, while the `WHERE` clause is stored as a single record.
+
+For `MERGE` statements, the `ON` clause is stored as a single record. Each `WHEN ... UPDATE` clause is stored as a single record, and each individual column assignment within it is stored as a separate record. Each `WHEN ... INSERT` clause is stored as a single record, while the individual expressions in its `VALUES` clause are stored as separate records.
 
 | Column | Description | Key | References |
 |--------|-------------|-----|------------|
@@ -245,7 +558,129 @@ Represents an individual SQL clause (select/from/where/group by/having) belongin
 | `clause_key` | Unique identifier of the clause. | PK | - |
 | `clause_order` | The ordering of this clause within its transformation, this is based on their appreance in the SQL statement, i.e., the sequence in which the clauses appear in the SQL query. This helps in reconstructing the logical flow of the SQL statement. | - | - |
 | `clause_type_key` | Identifies the type of this clause. | FK | `clause_type.clause_type_key` |
-| `clause_sql_text` | The raw SQL text of the clause. `Select`-clauses are to be split into individual columns for more granular lineage tracking. `From`-clauses are treated specially as they can reference multiple source datasets, thus are to be split per join type (from, inner-, left-, right- cross- and full- join). `WHERE`-, `GROUP BY` and `HAVING` will get single entries for the `claues`-tablec. | - | - |
+| `clause_sql_text` | The raw SQL text of the clause or clause component. `SELECT` items are split individually. `FROM` and join clauses are split per join source and join type. `WHERE`, `GROUP BY`, and `HAVING` clauses receive one record each. `UPDATE` `SET` assignments, `MERGE` `ON` and `WHEN` components, and `MERGE` `VALUES` expressions are split according to the rules above. | - | - |
+
+#### Approach for creating a temporary view for `clauses`
+
+1. **Read the transformations.** Review every row in `tmp_transformation` and parse the SQL in `sql_part_of_transformation`.
+
+2. **Assign clause keys.** Generate a unique `clause_key` for every extracted clause or clause component.
+
+3. **Resolve the clause type.** Match each clause to a record in `tmp_clause_type`, such as `select`, `from`, join, `where`, `group by`, `having`, `update`, `set`, `merge`, `delete`, or `insert`.
+
+4. **Set clause ordering.** Assign `clause_order` based on the clause's appearance in the transformation or the clause type's default order when a canonical order is required.
+
+5. **Split `SELECT` expressions.** Create one clause record per selected column or expression. Store only the individual select item in `clause_sql_text`.
+
+6. **Split `FROM` and joins.** Create separate records for the `FROM` source and each `INNER`, `LEFT`, `RIGHT`, `FULL`, or `CROSS` join. Preserve the complete join text needed for later creation of `utilized_dataset` records.
+
+7. **Keep filtering and grouping clauses whole.** Create one record for each complete `WHERE`, `GROUP BY`, or `HAVING` clause.
+
+8. **Split `UPDATE` assignments.** Create individual clause records for each column assignment in the `SET` clause. Store the complete `WHERE` clause as one record.
+
+9. **Split `MERGE` components.** Store the `ON` clause as one record and store each `WHEN ... UPDATE` clause as one record. Store every individual assignment within a `WHEN ... UPDATE` clause as one additional record. Store each `WHEN ... INSERT` clause as one record and split its `VALUES` expressions into individual records.
+
+10. **Preserve delete and insert clauses.** Store a `DELETE` clause as a complete clause record and split an `INSERT` target or `VALUES` list according to the individual target or source columns.
+
+11. **Preserve clause SQL.** Populate `clause_sql_text` with the raw SQL fragment belonging to the clause without changing its meaning or identifiers.
+
+12. **Generate the temporary view.** Create or replace `tmp_clause` with the transformation key, clause key, ordering, clause type, and clause SQL text fields.
+
+    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for clauses:</i></summary>
+
+    ```sql
+        /* ------- */
+        /* Clauses */
+        /* ------- */
+        create or replace temporary view tmp_clause as
+        select
+            cl.transformation_key,
+            cl.clause_key,
+            cl.clause_order,
+            cl.clause_type_key,
+            cl.clause_sql_text
+        from (
+            values
+                (
+                    /* transformation_key */ 1002,
+                    /* clause_key         */ 2001,
+                    /* clause_order       */ 1,
+                    /* clause_type_key    */ 1,
+                    /* clause_sql_text    */ 'INSERT INTO dataset2'
+                ),
+                (
+                    /* transformation_key */ 1002,
+                    /* clause_key         */ 2002,
+                    /* clause_order       */ 2,
+                    /* clause_type_key    */ 2,
+                    /* clause_sql_text    */ 'FROM dataset3'
+                ),
+                (
+                    /* transformation_key */ 1002,
+                    /* clause_key         */ 2003,
+                    /* clause_order       */ 3,
+                    /* clause_type_key    */ 1,
+                    /* clause_sql_text    */ '*'
+                ),
+                (
+                    /* transformation_key */ 1007,
+                    /* clause_key         */ 2004,
+                    /* clause_order       */ 1,
+                    /* clause_type_key    */ 7,
+                    /* clause_sql_text    */ 'UPDATE dataset7'
+                ),
+                (
+                    /* transformation_key */ 1007,
+                    /* clause_key         */ 2005,
+                    /* clause_order       */ 2,
+                    /* clause_type_key    */ 9,
+                    /* clause_sql_text    */ 'status = dataset10.status'
+                ),
+                (
+                    /* transformation_key */ 1007,
+                    /* clause_key         */ 2006,
+                    /* clause_order       */ 3,
+                    /* clause_type_key    */ 3,
+                    /* clause_sql_text    */ 'dataset7.id = dataset10.id'
+                ),
+                (
+                    /* transformation_key */ 1008,
+                    /* clause_key         */ 2007,
+                    /* clause_order       */ 1,
+                    /* clause_type_key    */ 8,
+                    /* clause_sql_text    */ 'MERGE INTO dataset8 AS target USING dataset11 AS source'
+                ),
+                (
+                    /* transformation_key */ 1008,
+                    /* clause_key         */ 2008,
+                    /* clause_order       */ 2,
+                    /* clause_type_key    */ 10,
+                    /* clause_sql_text    */ 'ON target.id = source.id'
+                ),
+                (
+                    /* transformation_key */ 1008,
+                    /* clause_key         */ 2009,
+                    /* clause_order       */ 3,
+                    /* clause_type_key    */ 11,
+                    /* clause_sql_text    */ 'WHEN MATCHED THEN UPDATE'
+                ),
+                (
+                    /* transformation_key */ 1008,
+                    /* clause_key         */ 2010,
+                    /* clause_order       */ 4,
+                    /* clause_type_key    */ 9,
+                    /* clause_sql_text    */ 'status = source.status'
+                )
+        ) as cl (
+            transformation_key,
+            clause_key,
+            clause_order,
+            clause_type_key,
+            clause_sql_text
+        );
+    ```
+
+    </details>
 
 ### `utilized_dataset`
 
@@ -259,6 +694,62 @@ Represents a dataset used as input (via `from`/join) within a `clause`, includin
 | `source_dataset_alias` | The alias used for this dataset in the transformation. | - | - |
 | `utilized_dataset_key` | Unique identifier of this utilized-dataset record. | PK | - |
 
+#### Approach for creating a temporary view for `utilized_dataset`
+
+1. **Identify source references.** Review every `FROM` and join clause in `tmp_clause`.
+
+2. **Resolve each source dataset.** Match the referenced physical or derived dataset to a source-dataset role record and set `source_dataset_key`.
+
+3. **Assign join types.** Set `join_type` to `from`, `inner`, `left`, `right`, `full`, or `cross`, based on the SQL clause.
+
+4. **Capture aliases.** Populate `source_dataset_alias` with the alias declared for the dataset. Use `null` when no alias is present.
+
+5. **Link the clause.** Set `clause_key` to the clause record that contains the dataset reference.
+
+6. **Assign utilized-dataset keys.** Generate a unique `utilized_dataset_key` for each source-dataset use.
+
+7. **Generate the temporary view.** Create or replace `tmp_utilized_dataset` with the clause, join type, source-dataset role, alias, and utilized-dataset key fields.
+
+    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for utilized datasets:</i></summary>
+
+    ```sql
+        /* ----------------- */
+        /* Utilized Datasets */
+        /* ----------------- */
+        create or replace temporary view tmp_utilized_dataset as
+        select
+            ud.clause_key,
+            ud.join_type,
+            ud.source_dataset_key,
+            ud.source_dataset_alias,
+            ud.utilized_dataset_key
+        from (
+            values
+                (
+                    /* clause_key          */ 2002,
+                    /* join_type           */ 'from',
+                    /* source_dataset_key  */ 3001,
+                    /* source_dataset_alias*/ 'src',
+                    /* utilized_dataset_key*/ 4001
+                ),
+                (
+                    /* clause_key          */ 2006,
+                    /* join_type           */ 'inner',
+                    /* source_dataset_key  */ 3002,
+                    /* source_dataset_alias*/ 'source',
+                    /* utilized_dataset_key*/ 4002
+                )
+        ) as ud (
+            clause_key,
+            join_type,
+            source_dataset_key,
+            source_dataset_alias,
+            utilized_dataset_key
+        );
+    ```
+
+    </details>
+
 ### `utilized_attribute`
 
 Represents an attribute (column) used within a `clause` (e.g. a join condition), linked to the `utilized_dataset` that supplies it.
@@ -270,6 +761,56 @@ Represents an attribute (column) used within a `clause` (e.g. a join condition),
 | `clause_key` | Identifies the clause in which this attribute is used. | FK | `clause.clause_key` |
 | `source_attribute_key` | Identifies the source-attribute role record being utilized. | FK | `source_attribute.source_attribute_key` |
 
+#### Approach for creating a temporary view for `utilized_attribute`
+
+1. **Identify attribute references.** Review joins and expressions in `FROM`, `WHERE`, `GROUP BY`, `HAVING`, `UPDATE`, and `MERGE` clauses.
+
+2. **Resolve source attributes.** Match each referenced column to a source-attribute role record and set `source_attribute_key`.
+
+3. **Resolve the utilized dataset.** Set `utilized_dataset_key` to the source-dataset use that supplies the attribute.
+
+4. **Link the clause.** Set `clause_key` to the clause in which the attribute is referenced.
+
+5. **Assign utilized-attribute keys.** Generate a unique `utilized_attribute_key` for each attribute use.
+
+6. **Generate the temporary view.** Create or replace `tmp_utilized_attribute` with the utilized-dataset, clause, source-attribute, and utilized-attribute key fields.
+
+    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for utilized attributes:</i></summary>
+
+    ```sql
+        /* ------------------- */
+        /* Utilized Attributes */
+        /* ------------------- */
+        create or replace temporary view tmp_utilized_attribute as
+        select
+            ua.utilized_attribute_key,
+            ua.utilized_dataset_key,
+            ua.clause_key,
+            ua.source_attribute_key
+        from (
+            values
+                (
+                    /* utilized_attribute_key */ 5001,
+                    /* utilized_dataset_key   */ 4001,
+                    /* clause_key             */ 2005,
+                    /* source_attribute_key   */ 6001
+                ),
+                (
+                    /* utilized_attribute_key */ 5002,
+                    /* utilized_dataset_key   */ 4002,
+                    /* clause_key             */ 2006,
+                    /* source_attribute_key   */ 6002
+                )
+        ) as ua (
+            utilized_attribute_key,
+            utilized_dataset_key,
+            clause_key,
+            source_attribute_key
+        );
+    ```
+
+    </details>
+
 ### `attribute_mapping`
 
 Represents the mapping between a `clause` (e.g. a select item) and the `target_attribute` it populates.
@@ -279,6 +820,57 @@ Represents the mapping between a `clause` (e.g. a select item) and the `target_a
 | `attribute_mapping_key` | Unique identifier of this attribute-mapping record. | PK | - |
 | `clause_key` | Identifies the clause (typically a `select` clause) that defines this mapping. | FK | `clause.clause_key` |
 | `target_attribute_key` | Identifies the target-attribute role record being populated. | FK | `target_attribute.target_attribute_key` |
+
+#### Approach for creating a temporary view for `attribute_mapping`
+
+1. **Identify output mappings.** Review each `SELECT` item, CTE output column, `INSERT` target column, and `MERGE` or `UPDATE` assignment.
+
+2. **Resolve target attributes.** Match each output column or assignment to a target-attribute role record and set `target_attribute_key`.
+
+3. **Link the defining clause.** Set `clause_key` to the `SELECT`, CTE, update, insert, or merge clause that defines the mapping.
+
+4. **Assign mapping keys.** Generate a unique `attribute_mapping_key` for every target-attribute mapping.
+
+5. **Preserve one row per mapping.** Create a separate mapping record for each target attribute, including expressions that combine multiple source attributes.
+
+6. **Generate the temporary view.** Create or replace `tmp_attribute_mapping` with the mapping key, clause key, and target-attribute key fields.
+
+    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for attribute mappings:</i></summary>
+
+    ```sql
+        /* ------------------ */
+        /* Attribute Mappings */
+        /* ------------------ */
+        create or replace temporary view tmp_attribute_mapping as
+        select
+            am.attribute_mapping_key,
+            am.clause_key,
+            am.target_attribute_key
+        from (
+            values
+                (
+                    /* attribute_mapping_key */ 7001,
+                    /* clause_key            */ 2003,
+                    /* target_attribute_key  */ 8001
+                ),
+                (
+                    /* attribute_mapping_key */ 7002,
+                    /* clause_key            */ 2004,
+                    /* target_attribute_key  */ 8002
+                ),
+                (
+                    /* attribute_mapping_key */ 7003,
+                    /* clause_key            */ 2006,
+                    /* target_attribute_key  */ 8003
+                )
+        ) as am (
+            attribute_mapping_key,
+            clause_key,
+            target_attribute_key
+        );
+    ```
+
+    </details>
 
 ### `clause_type`
 
@@ -301,202 +893,3 @@ The `information_schema_extented`-schema in Unity Catalog contains tables that s
 Historical lineage tables are stored in the `information_schema_extented`-schema and are identified by the `_his` postfix on the base table name, for example `dataset_his` and `transformation_his`. These tables store historical changes and versions of datasets, clauses, and attributes. This allows tracking the evolution of the technical data lineage over time. For this purpose the `meta`-columns `meta_valid_from`, `meta_valid_to`, and `meta_is_actual` are used to indicate the validity period and the current status of each record.
 
 The historical table set follows the current-state model one to one: `notebook_his`, `dataset_his`, `source_dataset_his`, `target_dataset_his`, `attribute_his`, `source_attribute_his`, `target_attribute_his`, `clause_type_his`, `transformation_his`, `clause_his`, `utilized_dataset_his`, `utilized_attribute_his`, and `attribute_mapping_his`.
-
-## AI Guidelines
-
-These are the guidelines for the AI agent to follow when parsing SQL statements and extracting technical data lineage information from notebooks.
-
-### 1. Notebook
-
-Determine the notebook that is being parsed and extract its metadata, including the notebook path, name, extension, and programming language used. This information is crucial for tracking the source of transformations and datasets within the technical data lineage model.
-
-example SQL statement for creating a temporary view for a notebook:
-
-```sql
-    /* -------- */
-    /* Notebook */
-    /* -------- */
-    create or replace temporary view tmp_notebook as select nbk.notebook_path, nbk.notebook_name, nbk.notebook_extension, nbk.notebook_language from ( values 
-        -------------------------------------------------------------------
-        (
-            /* notebook_path      */ '/path/to/notebook1',
-            /* notebook_name      */ 'notebook1',
-            /* notebook_extension */ '.sql',
-            /* notebook_language  */ 'SQL'
-        )
-        -------------------------------------------------------------------
-    ) as nbk (notebook_path, notebook_name, notebook_extension, notebook_language);
-
-```
-
-### 1. Dataset(s)
-
-This includes their catalog, schema, and table names. Also identify CTEs (Common Table Expressions) and their relationships to the source datasets. for each dataset, determine whether it is a source and/or target dataset in the transformations. for CTEs the catalog and schema are left empty, for the CTE only is avialable in runtime. the goes for `temporary view`-objects, they are only available in runtime and thus have no catalog or schema. The following attributes are to be determined for each dataset:
-    - ***dataset_nature***:<br>**inbound** (if dataset is used as source only and not from other schema then default to source),<br>**persistent** (if populated in  notebook and does not start with `tmp_` or `cte_`. If it starts with `tmp_` or `cte_` add warning record to modelling warnings, if table and is not removed in the notebook or later notebook that is part of same job, add modeling warning),<br>**temporary** (if populated in notebook and starts with `tmp_` or is defined as `temporary view`),<br>**cte** (if defined in as part of `with`-statement, should start with `cte_`. If not start with `cte_` then add warning record to modelling warnings. have a `dataset_cte_of_dataset_key` pointing to the source dataset).
-    - ***dataset_type***:<br>**table** (if dataset is a table),<br>**view** (if dataset is a view),<br>**cte** (if dataset is a CTE).
-    - ***dataset_table_name***: The name of the table associated with the dataset.
-    - ***dataset_table_catalog***: The catalog of the table associated with the dataset, IF non is found directly determine it from the `use catalog` statement. alternatively use sql statment `select current_catalog()` to determine the catalog.
-    - ***dataset_table_schema***: The schema of the table associated with the dataset, IF non is found directly determine it from the `use schema` statement; alternatively use sql statment `select current_schema()` to determine the schema.
-    - ***dataset_cte_of_dataset_key***: If the dataset is a CTE, this column will contain the `dataset_key` of the source dataset that the CTE is derived from. If the dataset is not a CTE, this column will be null.
-    - ***is_target_dataset***: A boolean indicating whether the dataset is used as a target in any transformation.
-    - ***is_source_dataset***: A boolean indicating whether the dataset is used as a source in any transformation.
-
-Generate SQL statement:
-
-```sql
-    /* -------- */
-    /* Datasets */
-    /* -------- */
-    create or replace temporary view tmp_dataset as select dst.dataset_key, dst.dataset_name, dst.dataset_type, dst.dataset_nature, dst.dataset_table_name, dst.dataset_table_catalog, dst.dataset_table_schema, dst.dataset_cte_of_dataset_key, dst.is_target_dataset, dst.is_source_dataset from ( values 
-            -------------------------------------------------------------------
-            (
-                /* dataset_key                */ 1,
-                /* dataset_name               */ 'dataset1',
-                /* dataset_type               */ 'table',
-                /* dataset_nature             */ 'inbound',
-                /* dataset_table_name         */ 'table1',
-                /* dataset_table_catalog      */ 'catalogx',
-                /* dataset_table_schema       */ 'schemax',
-                /* dataset_cte_of_dataset_key */ null,
-                /* is_target_dataset          */ false,
-                /* is_source_dataset          */ true
-            ),
-            (
-                /* dataset_key                */ 2,
-                /* dataset_name               */ 'dataset2',
-                /* dataset_type               */ 'view',
-                /* dataset_nature             */ 'persistent',
-                /* dataset_table_name         */ 'view2',
-                /* dataset_table_catalog      */ 'catalog2',
-                /* dataset_table_schema       */ 'schema2',
-                /* dataset_cte_of_dataset_key */ null,
-                /* is_target_dataset          */ true,
-                /* is_source_dataset          */ true
-            ),
-            (
-                /* dataset_key                */ 3,
-                /* dataset_name               */ 'dataset3',
-                /* dataset_type               */ 'view',
-                /* dataset_nature             */ 'temporary',
-                /* dataset_table_name         */ 'tmp_view3',
-                /* dataset_table_catalog      */ 'catalog2',
-                /* dataset_table_schema       */ 'schema2',
-                /* dataset_cte_of_dataset_key */ null,
-                /* is_target_dataset          */ true,
-                /* is_source_dataset          */ true
-            ),
-            (
-                /* dataset_key                */ 4,
-                /* dataset_name               */ 'dataset4',
-                /* dataset_type               */ 'cte',
-                /* dataset_nature             */ 'cte',
-                /* dataset_table_name         */ 'cte_dataset4',
-                /* dataset_table_catalog      */ 'catalog1',
-                /* dataset_table_schema       */ 'schema1',
-                /* dataset_cte_of_dataset_key */ 1,
-                /* is_target_dataset          */ false,
-                /* is_source_dataset          */ false
-            ),
-            (
-                /* dataset_key                */ 5,
-                /* dataset_name               */ 'dataset5',
-                /* dataset_type               */ 'cte',
-                /* dataset_nature             */ 'cte',
-                /* dataset_table_name         */ 'cte_dataset5',
-                /* dataset_table_catalog      */ 'catalog2',
-                /* dataset_table_schema       */ 'schema2',
-                /* dataset_cte_of_dataset_key */ 2,
-                /* is_target_dataset          */ false,
-                /* is_source_dataset          */ false
-            ),
-            (
-                /* dataset_key                */ 6,
-                /* dataset_name               */ 'dataset6',
-                /* dataset_type               */ 'table',
-                /* dataset_nature             */ 'persistent',
-                /* dataset_table_name         */ 'table6',
-                /* dataset_table_catalog      */ 'catalog3',
-                /* dataset_table_schema       */ 'schema3',
-                /* dataset_cte_of_dataset_key */ null,
-                /* is_target_dataset          */ true,
-                /* is_source_dataset          */ true
-            )
-            -------------------------------------------------------------------
-        ) as dst (dataset_key, dataset_name, dataset_type, dataset_nature, dataset_table_name, dataset_table_catalog, dataset_table_schema, dataset_cte_of_dataset_key, is_target_dataset, is_source_dataset);
-```
-
-### 3. Attributes
-
-For each dataset, determine the attributes (columns) that belong to it. This includes their names, types, and ordering within the dataset. Additionally, identify whether each attribute is used as a source or target in any transformation. This information is crucial for understanding how data flows through the transformations and how individual columns are utilized in the lineage model.
-
-### 2. transformations
-
-For each dataset that is populated in the notebook, should be maked as a target dataset. Determine the transformations that populate the target dataset, including the type of transformation (create, insert, update, delete, merge, or CTE) and the SQL statement associated with it. Additionally, determine the execution order of transformations relative to others on the same target dataset. This information is crucial for understanding how data flows through the notebook and how different transformations interact with each other.
-If transformation can be spilt up into multiple parts like for an union (all), a transformation is add per union part. A identifier is added to the transformation to group them together. The `transformation_group` column will be used for this purpose. The `is_part_of_union` and `union_type` must also be utilized. Should the transformation be a CTE, the `transformation_group` will be used to group the CTE with its parent transformation. The `transformation_order` will be used to indicate the order of execution of transformations relative to others on the same target dataset. This is particularly relevant for complex SQL statements that involve unions, CTEs, or the `when`-clauses of `merge` statements. The `sql_part_of_transformation` column will contain the raw SQL text of the transformation, allowing for a complete understanding of the logic and operations being performed.
-
-Generate SQL statement:
-
-```sql
-    /* --------------- */
-    /* Transformations */
-    /* --------------- */
-    create or replace temporary view tmp_transformation as select  trn.target_dataset_key, trn.transformation_key, trn.transformation_type, trn.transformation_order, trn.is_part_of_union, trn.union_type, trn.transformation_group, trn.sql_part_of_transformation from ( values 
-        -------------------------------------------------------------------
-            (
-                /* target_dataset_key         */ 1,
-                /* transformation_key         */ 'transf1',
-                /* transformation_type        */ 'insert',
-                /* transformation_order       */ 1,
-                /* is_part_of_union           */ false,
-                /* union_type                 */ null,
-                /* transformation_group       */ null,
-                /* sql_part_of_transformation */ 'SELECT * FROM dataset2'
-            ),
-            (   /* target_dataset_key         */ 2,
-                /* transformation_key         */ 'transf2',
-                /* transformation_type        */ 'insert',
-                /* transformation_order       */ 1,
-                /* is_part_of_union           */ false,
-                /* union_type                 */ null,
-                /* transformation_group       */ null,
-                /* sql_part_of_transformation */ 'INSERT INTO dataset2 SELECT * FROM dataset3'
-            ),
-            (   /* target_dataset_key         */ 3,
-                /* transformation_key         */ 'transf3',
-                /* transformation_type        */ 'insert',
-                /* transformation_order       */ 1,
-                /* is_part_of_union           */ true,
-                /* union_type                 */ 'union all',
-                /* transformation_group       */ 'group1',
-                /* sql_part_of_transformation */ 'SELECT * FROM dataset4'
-            ),
-            (   /* target_dataset_key         */ 3,
-                /* transformation_key         */ 'transf4',
-                /* transformation_type        */ 'insert',
-                /* transformation_order       */ 2,
-                /* is_part_of_union           */ true,
-                /* union_type                 */ 'union all',
-                /* transformation_group       */ 'group1',
-                /* sql_part_of_transformation */ 'SELECT * FROM dataset6'
-            ),
-            (   /* target_dataset_key         */ 5,
-                /* transformation_key         */ 'transf5',
-                /* transformation_type        */ 'cte',
-                /* transformation_order       */ 1,
-                /* is_part_of_union           */ false,
-                /* union_type                 */ null,
-                /* transformation_group       */ null,
-                /* sql_part_of_transformation */ 'WITH cte_dataset4 AS (SELECT * FROM dataset8) INSERT INTO dataset4 SELECT * FROM cte_dataset4'
-            ),
-            (   /* target_dataset_key         */ 6,
-                /* transformation_key         */ 'transf6',
-                /* transformation_type        */ 'cte',
-                /* transformation_order       */ 2,
-                /* is_part_of_union           */ false,
-                /* union_type                 */ null,
-                /* transformation_group       */ null,
-                /* sql_part_of_transformation */ 'WITH cte_dataset5 AS (SELECT * FROM dataset9) INSERT INTO dataset5 SELECT * FROM cte_dataset5'
-            )
-        -------------------------------------------------------------------
-        ) as trn (target_dataset_key, transformation_key, transformation_type, transformation_order, is_part_of_union, union_type, transformation_group, sql_part_of_transformation);
-```
