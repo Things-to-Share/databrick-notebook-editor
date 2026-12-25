@@ -165,7 +165,7 @@ Registry of notebooks where datasets, clauses, and transformations are defined.
                 /* notebook_language  */ 'SQL'
             )
             -------------------------------------------------------------------
-        ) AS nbk (notebook_path, notebook_name, notebook_extension, notebook_language);
+        ) as nbk (notebook_path, notebook_name, notebook_extension, notebook_language);
 
     ```
 
@@ -213,7 +213,7 @@ Generic registry of every dataset (table/view) known to the lineage model, regar
         /* -------- */
         /* Datasets */
         /* -------- */
-        create or replace temporary view tmp_dataset AS select dst.dataset_key, dst.dataset_name, dst.dataset_type, dst.dataset_nature, dst.dataset_table_name, dst.dataset_table_catalog, dst.dataset_table_schema, dst.dataset_cte_of_dataset_key, dst.is_target_dataset, dst.is_source_dataset from ( values 
+        create or replace temporary view tmp_dataset AS select tmp.dataset_key, tmp.dataset_name, tmp.dataset_type, tmp.dataset_nature, tmp.dataset_table_name, tmp.dataset_table_catalog, tmp.dataset_table_schema, tmp.dataset_cte_of_dataset_key, tmp.is_target_dataset, tmp.is_source_dataset from ( values 
                 -------------------------------------------------------------------
                 (
                     /* dataset_key                */ 1,
@@ -288,7 +288,7 @@ Generic registry of every dataset (table/view) known to the lineage model, regar
                     /* is_source_dataset          */ true
                 )
                 -------------------------------------------------------------------
-            ) AS dst (dataset_key, dataset_name, dataset_type, dataset_nature, dataset_table_name, dataset_table_catalog, dataset_table_schema, dataset_cte_of_dataset_key, is_target_dataset, is_source_dataset);
+            ) as tmp (dataset_key, dataset_name, dataset_type, dataset_nature, dataset_table_name, dataset_table_catalog, dataset_table_schema, dataset_cte_of_dataset_key, is_target_dataset, is_source_dataset);
     ```
 
     </details>
@@ -348,41 +348,24 @@ Generic registry of every attribute (column) belonging to a `dataset`, regardles
         /* ---------- */
         /* Attributes */
         /* ---------- */
-        create or replace temporary view tmp_attribute AS
-        select
-            att.dataset_key,
-            att.attribute_key,
-            att.attribute_column_name,
-            att.attribute_ordering,
-            att.is_target_attribute,
-            att.is_source_attribute
-        from (
-            values
-                (
-                    /* dataset_key          */ 1,
-                    /* attribute_key        */ 1001,
-                    /* attribute_column_name*/ 'customer_id',
-                    /* attribute_ordering   */ 1,
-                    /* is_target_attribute  */ false,
-                    /* is_source_attribute  */ true
-                ),
-                (
-                    /* dataset_key          */ 2,
-                    /* attribute_key        */ 2001,
-                    /* attribute_column_name*/ 'customer_id',
-                    /* attribute_ordering   */ 1,
-                    /* is_target_attribute  */ true,
-                    /* is_source_attribute  */ true
-                )
-        ) AS att (
-            dataset_key,
-            attribute_key,
-            attribute_column_id,
-            attribute_column_name,
-            attribute_ordering,
-            is_target_attribute,
-            is_source_attribute
-        );
+        create or replace temporary view tmp_attribute as select tmp.dataset_key, tmp.attribute_key, tmp.attribute_column_name, tmp.attribute_ordering, tmp.is_target_attribute, tmp.is_source_attribute from ( values
+            (
+                /* dataset_key          */ 1,
+                /* attribute_key        */ 1001,
+                /* attribute_column_name*/ 'customer_id',
+                /* attribute_ordering   */ 1,
+                /* is_target_attribute  */ false,
+                /* is_source_attribute  */ true
+            ),
+            (
+                /* dataset_key          */ 2,
+                /* attribute_key        */ 2001,
+                /* attribute_column_name*/ 'customer_id',
+                /* attribute_ordering   */ 1,
+                /* is_target_attribute  */ true,
+                /* is_source_attribute  */ true
+            )
+        ) as tmp (dataset_key, attribute_key, attribute_column_id, attribute_column_name, attribute_ordering, is_target_attribute, is_source_attribute );
     ```
 
     </details>
@@ -446,110 +429,88 @@ Represents a single data transformation statement (insert, update, delete, merge
         /* --------------- */
         /* Transformations */
         /* --------------- */
-        create or replace temporary view tmp_transformation AS
-        select
-            trn.target_dataset_key,
-            trn.transformation_key,
-            trn.transformation_type,
-            trn.transformation_order,
-            trn.is_part_of_union,
-            trn.union_type,
-            trn.transformation_group,
-            trn.sql_part_of_transformation
-        from (
-            values
-            -------------------------------------------------------------------
-                (
-                    /* target_dataset_key         */ 1,
-                    /* transformation_key         */ 1001,
-                    /* transformation_type        */ 'insert',
-                    /* transformation_order       */ 1,
-                    /* is_part_of_union           */ false,
-                    /* union_type                 */ null,
-                    /* transformation_group       */ null,
-                    /* sql_part_of_transformation */ 'SELECT * FROM dataset2'
-                ),
-                (
-                    /* target_dataset_key         */ 2,
-                    /* transformation_key         */ 1002,
-                    /* transformation_type        */ 'insert',
-                    /* transformation_order       */ 1,
-                    /* is_part_of_union           */ false,
-                    /* union_type                 */ null,
-                    /* transformation_group       */ null,
-                    /* sql_part_of_transformation */ 'SELECT * FROM dataset3'
-                ),
-                (
-                    /* target_dataset_key         */ 3,
-                    /* transformation_key         */ 1003,
-                    /* transformation_type        */ 'insert',
-                    /* transformation_order       */ 1,
-                    /* is_part_of_union           */ true,
-                    /* union_type                 */ 'union all',
-                    /* transformation_group       */ 'group1',
-                    /* sql_part_of_transformation */ 'SELECT * FROM dataset4'
-                ),
-                (
-                    /* target_dataset_key         */ 3,
-                    /* transformation_key         */ 1004,
-                    /* transformation_type        */ 'insert',
-                    /* transformation_order       */ 2,
-                    /* is_part_of_union           */ true,
-                    /* union_type                 */ 'union all',
-                    /* transformation_group       */ 'group1',
-                    /* sql_part_of_transformation */ 'SELECT * FROM dataset6'
-                ),
-                (
-                    /* target_dataset_key         */ 5,
-                    /* transformation_key         */ 1005,
-                    /* transformation_type        */ 'cte',
-                    /* transformation_order       */ 1,
-                    /* is_part_of_union           */ false,
-                    /* union_type                 */ null,
-                    /* transformation_group       */ null,
-                    /* sql_part_of_transformation */ 'SELECT * FROM dataset8'
-                ),
-                (
-                    /* target_dataset_key         */ 6,
-                    /* transformation_key         */ 1006,
-                    /* transformation_type        */ 'cte',
-                    /* transformation_order       */ 2,
-                    /* is_part_of_union           */ false,
-                    /* union_type                 */ null,
-                    /* transformation_group       */ null,
-                    /* sql_part_of_transformation */ 'SELECT * FROM dataset9'
-                ),
-                (
-                    /* target_dataset_key         */ 7,
-                    /* transformation_key         */ 1007,
-                    /* transformation_type        */ 'update',
-                    /* transformation_order       */ 1,
-                    /* is_part_of_union           */ false,
-                    /* union_type                 */ null,
-                    /* transformation_group       */ null,
-                    /* sql_part_of_transformation */ 'UPDATE dataset7 SET status = dataset10.status FROM dataset10 WHERE dataset7.id = dataset10.id'
-                ),
-                (
-                    /* target_dataset_key         */ 8,
-                    /* transformation_key         */ 1008,
-                    /* transformation_type        */ 'merge',
-                    /* transformation_order       */ 1,
-                    /* is_part_of_union           */ false,
-                    /* union_type                 */ null,
-                    /* transformation_group       */ 'merge_group1',
-                    /* sql_part_of_transformation */ 'MERGE INTO dataset8 AS target USING dataset11 AS source ON target.id = source.id WHEN MATCHED THEN UPDATE SET status = source.status'
-                )
-            -------------------------------------------------------------------
-        ) AS trn (
-            target_dataset_key,
-            transformation_key,
-            transformation_type,
-            transformation_order,
-            is_part_of_union,
-            union_type,
-            transformation_group,
-            sql_part_of_transformation
-        );
+        create or replace temporary view tmp_transformation as select tmp.target_dataset_key, tmp.transformation_key, tmp.transformation_type, tmp.transformation_order, tmp.is_part_of_union, tmp.union_type, tmp.transformation_group, tmp.sql_part_of_transformation from ( values
+            (
+                /* target_dataset_key         */ 1,
+                /* transformation_key         */ 1001,
+                /* transformation_type        */ 'insert',
+                /* transformation_order       */ 1,
+                /* is_part_of_union           */ false,
+                /* union_type                 */ null,
+                /* transformation_group       */ null,
+                /* sql_part_of_transformation */ 'SELECT * FROM dataset2'
+            ),
+            (
+                /* target_dataset_key         */ 2,
+                /* transformation_key         */ 1002,
+                /* transformation_type        */ 'insert',
+                /* transformation_order       */ 1,
+                /* is_part_of_union           */ false,
+                /* union_type                 */ null,
+                /* transformation_group       */ null,
+                /* sql_part_of_transformation */ 'SELECT * FROM dataset3'
+            ),
+            (
+                /* target_dataset_key         */ 3,
+                /* transformation_key         */ 1003,
+                /* transformation_type        */ 'insert',
+                /* transformation_order       */ 1,
+                /* is_part_of_union           */ true,
+                /* union_type                 */ 'union all',
+                /* transformation_group       */ 'group1',
+                /* sql_part_of_transformation */ 'SELECT * FROM dataset4'
+            ),
+            (
+                /* target_dataset_key         */ 3,
+                /* transformation_key         */ 1004,
+                /* transformation_type        */ 'insert',
+                /* transformation_order       */ 2,
+                /* is_part_of_union           */ true,
+                /* union_type                 */ 'union all',
+                /* transformation_group       */ 'group1',
+                /* sql_part_of_transformation */ 'SELECT * FROM dataset6'
+            ),
+            (
+                /* target_dataset_key         */ 5,
+                /* transformation_key         */ 1005,
+                /* transformation_type        */ 'cte',
+                /* transformation_order       */ 1,
+                /* is_part_of_union           */ false,
+                /* union_type                 */ null,
+                /* transformation_group       */ null,
+                /* sql_part_of_transformation */ 'SELECT * FROM dataset8'
+            ),
+            (
+                /* target_dataset_key         */ 6,
+                /* transformation_key         */ 1006,
+                /* transformation_type        */ 'cte',
+                /* transformation_order       */ 2,
+                /* is_part_of_union           */ false,
+                /* union_type                 */ null,
+                /* transformation_group       */ null,
+                /* sql_part_of_transformation */ 'SELECT * FROM dataset9'
+            ),
+            (
+                /* target_dataset_key         */ 7,
+                /* transformation_key         */ 1007,
+                /* transformation_type        */ 'update',
+                /* transformation_order       */ 1,
+                /* is_part_of_union           */ false,
+                /* union_type                 */ null,
+                /* transformation_group       */ null,
+                /* sql_part_of_transformation */ 'UPDATE dataset7 SET status = dataset10.status FROM dataset10 WHERE dataset7.id = dataset10.id'
+            ),
+            (
+                /* target_dataset_key         */ 8,
+                /* transformation_key         */ 1008,
+                /* transformation_type        */ 'merge',
+                /* transformation_order       */ 1,
+                /* is_part_of_union           */ false,
+                /* union_type                 */ null,
+                /* transformation_group       */ 'merge_group1',
+                /* sql_part_of_transformation */ 'MERGE INTO dataset8 AS target USING dataset11 AS source ON target.id = source.id WHEN MATCHED THEN UPDATE SET status = source.status'
+            )
+        ) as tmp ( target_dataset_key, transformation_key, transformation_type, transformation_order, is_part_of_union, union_type, transformation_group, sql_part_of_transformation );
     ```
 
     </details>
@@ -602,92 +563,78 @@ For `MERGE` statements, the `ON` clause is stored as a single record. Each `WHEN
         /* ------- */
         /* Clauses */
         /* ------- */
-        create or replace temporary view tmp_clause AS
-        select
-            cl.transformation_key,
-            cl.clause_key,
-            cl.clause_order,
-            cl.clause_type_key,
-            cl.clause_sql_text
-        from (
-            values
-                (
-                    /* transformation_key */ 1002,
-                    /* clause_key         */ 2001,
-                    /* clause_order       */ 1,
-                    /* clause_type_key    */ 1,
-                    /* clause_sql_text    */ 'INSERT INTO dataset2'
-                ),
-                (
-                    /* transformation_key */ 1002,
-                    /* clause_key         */ 2002,
-                    /* clause_order       */ 2,
-                    /* clause_type_key    */ 2,
-                    /* clause_sql_text    */ 'FROM dataset3'
-                ),
-                (
-                    /* transformation_key */ 1002,
-                    /* clause_key         */ 2003,
-                    /* clause_order       */ 3,
-                    /* clause_type_key    */ 1,
-                    /* clause_sql_text    */ '*'
-                ),
-                (
-                    /* transformation_key */ 1007,
-                    /* clause_key         */ 2004,
-                    /* clause_order       */ 1,
-                    /* clause_type_key    */ 7,
-                    /* clause_sql_text    */ 'UPDATE dataset7'
-                ),
-                (
-                    /* transformation_key */ 1007,
-                    /* clause_key         */ 2005,
-                    /* clause_order       */ 2,
-                    /* clause_type_key    */ 9,
-                    /* clause_sql_text    */ 'status = dataset10.status'
-                ),
-                (
-                    /* transformation_key */ 1007,
-                    /* clause_key         */ 2006,
-                    /* clause_order       */ 3,
-                    /* clause_type_key    */ 3,
-                    /* clause_sql_text    */ 'dataset7.id = dataset10.id'
-                ),
-                (
-                    /* transformation_key */ 1008,
-                    /* clause_key         */ 2007,
-                    /* clause_order       */ 1,
-                    /* clause_type_key    */ 8,
-                    /* clause_sql_text    */ 'MERGE INTO dataset8 AS target USING dataset11 AS source'
-                ),
-                (
-                    /* transformation_key */ 1008,
-                    /* clause_key         */ 2008,
-                    /* clause_order       */ 2,
-                    /* clause_type_key    */ 10,
-                    /* clause_sql_text    */ 'ON target.id = source.id'
-                ),
-                (
-                    /* transformation_key */ 1008,
-                    /* clause_key         */ 2009,
-                    /* clause_order       */ 3,
-                    /* clause_type_key    */ 11,
-                    /* clause_sql_text    */ 'WHEN MATCHED THEN UPDATE'
-                ),
-                (
-                    /* transformation_key */ 1008,
-                    /* clause_key         */ 2010,
-                    /* clause_order       */ 4,
-                    /* clause_type_key    */ 9,
-                    /* clause_sql_text    */ 'status = source.status'
-                )
-        ) AS cl (
-            transformation_key,
-            clause_key,
-            clause_order,
-            clause_type_key,
-            clause_sql_text
-        );
+        create or replace temporary view tmp_clause as select tmp.transformation_key, tmp.clause_key, tmp.clause_order, tmp.clause_type_key, tmp.clause_sql_text from ( values
+            (
+                /* transformation_key */ 1002,
+                /* clause_key         */ 2001,
+                /* clause_order       */ 1,
+                /* clause_type_key    */ 1,
+                /* clause_sql_text    */ 'INSERT INTO dataset2'
+            ),
+            (
+                /* transformation_key */ 1002,
+                /* clause_key         */ 2002,
+                /* clause_order       */ 2,
+                /* clause_type_key    */ 2,
+                /* clause_sql_text    */ 'FROM dataset3'
+            ),
+            (
+                /* transformation_key */ 1002,
+                /* clause_key         */ 2003,
+                /* clause_order       */ 3,
+                /* clause_type_key    */ 1,
+                /* clause_sql_text    */ '*'
+            ),
+            (
+                /* transformation_key */ 1007,
+                /* clause_key         */ 2004,
+                /* clause_order       */ 1,
+                /* clause_type_key    */ 7,
+                /* clause_sql_text    */ 'UPDATE dataset7'
+            ),
+            (
+                /* transformation_key */ 1007,
+                /* clause_key         */ 2005,
+                /* clause_order       */ 2,
+                /* clause_type_key    */ 9,
+                /* clause_sql_text    */ 'status = dataset10.status'
+            ),
+            (
+                /* transformation_key */ 1007,
+                /* clause_key         */ 2006,
+                /* clause_order       */ 3,
+                /* clause_type_key    */ 3,
+                /* clause_sql_text    */ 'dataset7.id = dataset10.id'
+            ),
+            (
+                /* transformation_key */ 1008,
+                /* clause_key         */ 2007,
+                /* clause_order       */ 1,
+                /* clause_type_key    */ 8,
+                /* clause_sql_text    */ 'MERGE INTO dataset8 AS target USING dataset11 AS source'
+            ),
+            (
+                /* transformation_key */ 1008,
+                /* clause_key         */ 2008,
+                /* clause_order       */ 2,
+                /* clause_type_key    */ 10,
+                /* clause_sql_text    */ 'ON target.id = source.id'
+            ),
+            (
+                /* transformation_key */ 1008,
+                /* clause_key         */ 2009,
+                /* clause_order       */ 3,
+                /* clause_type_key    */ 11,
+                /* clause_sql_text    */ 'WHEN MATCHED THEN UPDATE'
+            ),
+            (
+                /* transformation_key */ 1008,
+                /* clause_key         */ 2010,
+                /* clause_order       */ 4,
+                /* clause_type_key    */ 9,
+                /* clause_sql_text    */ 'status = source.status'
+            )
+        ) as tmp ( transformation_key, clause_key, clause_order, clause_type_key, clause_sql_text );
     ```
 
     </details>
@@ -726,36 +673,22 @@ Represents a dataset used as input (via `from`/join) within a `clause`, includin
         /* ----------------- */
         /* Utilized Datasets */
         /* ----------------- */
-        create or replace temporary view tmp_utilized_dataset AS
-        select
-            ud.clause_key,
-            ud.join_type,
-            ud.source_dataset_key,
-            ud.source_dataset_alias,
-            ud.utilized_dataset_key
-        from (
-            values
-                (
-                    /* clause_key          */ 2002,
-                    /* join_type           */ 'from',
-                    /* source_dataset_key  */ 3001,
-                    /* source_dataset_alias*/ 'src',
-                    /* utilized_dataset_key*/ 4001
-                ),
-                (
-                    /* clause_key          */ 2006,
-                    /* join_type           */ 'inner',
-                    /* source_dataset_key  */ 3002,
-                    /* source_dataset_alias*/ 'source',
-                    /* utilized_dataset_key*/ 4002
-                )
-        ) AS ud (
-            clause_key,
-            join_type,
-            source_dataset_key,
-            source_dataset_alias,
-            utilized_dataset_key
-        );
+        create or replace temporary view tmp_utilized_dataset as select tmp.clause_key, tmp.join_type, tmp.source_dataset_key, tmp.source_dataset_alias, tmp.utilized_dataset_key from ( values
+            (
+                /* clause_key          */ 2002,
+                /* join_type           */ 'from',
+                /* source_dataset_key  */ 3001,
+                /* source_dataset_alias*/ 'src',
+                /* utilized_dataset_key*/ 4001
+            ),
+            (
+                /* clause_key          */ 2006,
+                /* join_type           */ 'inner',
+                /* source_dataset_key  */ 3002,
+                /* source_dataset_alias*/ 'source',
+                /* utilized_dataset_key*/ 4002
+            )
+        ) as tmp ( clause_key, join_type, source_dataset_key, source_dataset_alias, utilized_dataset_key );
     ```
 
     </details>
@@ -791,32 +724,20 @@ Represents an attribute (column) used within a `clause` (e.g. a join condition),
         /* ------------------- */
         /* Utilized Attributes */
         /* ------------------- */
-        create or replace temporary view tmp_utilized_attribute AS
-        select
-            ua.utilized_attribute_key,
-            ua.utilized_dataset_key,
-            ua.clause_key,
-            ua.source_attribute_key
-        from (
-            values
-                (
-                    /* utilized_attribute_key */ 5001,
-                    /* utilized_dataset_key   */ 4001,
-                    /* clause_key             */ 2005,
-                    /* source_attribute_key   */ 6001
-                ),
-                (
-                    /* utilized_attribute_key */ 5002,
-                    /* utilized_dataset_key   */ 4002,
-                    /* clause_key             */ 2006,
-                    /* source_attribute_key   */ 6002
-                )
-        ) AS ua (
-            utilized_attribute_key,
-            utilized_dataset_key,
-            clause_key,
-            source_attribute_key
-        );
+        create or replace temporary view tmp_utilized_attribute as select tmp.utilized_attribute_key, tmp.utilized_dataset_key, tmp.clause_key, tmp.source_attribute_key from ( values
+            (
+                /* utilized_attribute_key */ 5001,
+                /* utilized_dataset_key   */ 4001,
+                /* clause_key             */ 2005,
+                /* source_attribute_key   */ 6001
+            ),
+            (
+                /* utilized_attribute_key */ 5002,
+                /* utilized_dataset_key   */ 4002,
+                /* clause_key             */ 2006,
+                /* source_attribute_key   */ 6002
+            )
+        ) as tmp ( utilized_attribute_key, utilized_dataset_key, clause_key, source_attribute_key );
     ```
 
     </details>
@@ -851,33 +772,23 @@ Represents the mapping between a `clause` (e.g. a select item) and the `target_a
         /* ------------------ */
         /* Attribute Mappings */
         /* ------------------ */
-        create or replace temporary view tmp_attribute_mapping AS
-        select
-            am.attribute_mapping_key,
-            am.clause_key,
-            am.target_attribute_key
-        from (
-            values
-                (
-                    /* attribute_mapping_key */ 7001,
-                    /* clause_key            */ 2003,
-                    /* target_attribute_key  */ 8001
-                ),
-                (
-                    /* attribute_mapping_key */ 7002,
-                    /* clause_key            */ 2004,
-                    /* target_attribute_key  */ 8002
-                ),
-                (
-                    /* attribute_mapping_key */ 7003,
-                    /* clause_key            */ 2006,
-                    /* target_attribute_key  */ 8003
-                )
-        ) AS am (
-            attribute_mapping_key,
-            clause_key,
-            target_attribute_key
-        );
+        create or replace temporary view tmp_attribute_mapping as select tmp.attribute_mapping_key, tmp.clause_key, tmp.target_attribute_key from ( values
+            (
+                /* attribute_mapping_key */ 7001,
+                /* clause_key            */ 2003,
+                /* target_attribute_key  */ 8001
+            ),
+            (
+                /* attribute_mapping_key */ 7002,
+                /* clause_key            */ 2004,
+                /* target_attribute_key  */ 8002
+            ),
+            (
+                /* attribute_mapping_key */ 7003,
+                /* clause_key            */ 2006,
+                /* target_attribute_key  */ 8003
+            )
+        ) as am ( attribute_mapping_key, clause_key, target_attribute_key );
     ```
 
     </details>
@@ -891,8 +802,6 @@ Lookup table that classifies the kind of SQL clause represented by a `clause` ro
 | `clause_type_key` | Unique identifier of the clause type. | PK | - |
 | `clause_order` | The default/expected ordering of this clause type within a transformation (e.g. from before where before group by). | - | - |
 | `clause_type_name` | The name of the clause type, e.g. `select`, `from`, `where`, `group by`, `having`, howerver other clause like `delete`, `update`, `merge` can also exist. | - | - |
-
-
 
 ## Implementation of Unity Catalog Tables in Databricks
 
