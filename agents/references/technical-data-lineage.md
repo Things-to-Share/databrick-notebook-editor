@@ -19,32 +19,36 @@ To be able determine the technical data lineage, it is essential to have a clear
 | `attribute_mapping` | The mapping between a `clause` (e.g. a select item) and the `target_attribute` it populates. |
 | `target_attribute` | Role entity that marks an `attribute` as a target (output) column produced by transformations. |
 
+<details open id="mermaid"><summary><b><i>Entity Relationship Diagram</b></i></summary>
+
 ```mermaid
 erDiagram
-    notebook ||--o{ dataset : "defines"
-    dataset ||--o{ dataset : "is cte of"
-    dataset ||--o| source_dataset : "has source role"
-    dataset ||--o| target_dataset : "has target role"
-    dataset ||--o{ attribute : "has"
-    attribute ||--o| target_attribute : "has target role"
-    attribute ||--o| source_attribute : "has source role"
-    target_dataset ||--o{ transformation : "is produced by"
-    transformation ||--o{ clause : "contains"
-    clause_type ||--o{ clause : "classifies"
-    clause ||--o{ utilized_dataset : "references"
-    source_dataset ||--o{ utilized_dataset : "is utilized as"
-    clause ||--o{ utilized_attribute : "references"
-    utilized_dataset ||--o{ utilized_attribute : "exposes"
-    source_attribute ||--o{ utilized_attribute : "is utilized as"
-    clause ||--o{ attribute_mapping : "produces"
-    target_attribute ||--o{ attribute_mapping : "is produced by"
+    direction LR
+    
+    nbk ||--o{ dst : "defines"
+    dst ||--o{ dst : "is cte of"
+    dst ||--o| sds : "has source role"
+    dst ||--o| tds : "has target role"
+    dst ||--o{ att : "has"
+    att ||--o| tat : "has target role"
+    att ||--o| sat : "has source role"
+    tds ||--o{ tfm : "is produced by"
+    tfm ||--o{ cls : "contains"
+    clt ||--o{ cls : "classifies"
+    cls ||--o{ uds : "references"
+    sds ||--o{ uds : "is utilized as"
+    cls ||--o{ uat : "references"
+    uds ||--o{ uat : "exposes"
+    sat ||--o{ uat : "is utilized as"
+    cls ||--o{ map : "produces"
+    tat ||--o{ map : "is produced by"
 
-    notebook {
+    nbk["<a href="#notebook"><b>notebook</b></a>"] {
         string notebook_key PK
         string notebook_name
         string notebook_path
     }
-    dataset {
+    dst["<a href="#dataset"><b>dataset</b></a>"] {
         string dataset_key PK
         string dataset_name
         string dataset_type
@@ -53,70 +57,74 @@ erDiagram
         string dataset_table_catalog
         string dataset_cte_of_dataset_key
     }
-    source_dataset {
+    sds["<a href="#source_dataset"><b>source_dataset</b></a><i> (view)</i>"]:::view {
         string dataset_key FK
         string source_dataset_key PK
     }
-    target_dataset {
+    tds["<a href="#target_dataset"><b>target_dataset</b></a><i> (view)</i>"]:::view {
         string dataset_key FK
         string target_dataset_key PK
     }
-    attribute {
+    att["<a href="#attribute"><b>attribute</b></a>"] {
         string dataset_key FK
         string attribute_key PK
         string attribute_column_id
         string attribute_column_name
         int attribute_ordering
     }
-    source_attribute {
+    sat["<a href="#source_attribute"><b>source_attribute</b></a><i> (view)</i>"]:::view {
         string attribute_key FK
         string source_attribute_key PK
     }
-    target_attribute {
+    tat["<a href="#target_attribute"><b>target_attribute</b></a><i> (view)</i>"]:::view {
         string attribute_key FK
         string target_attribute_key PK
     }
-    transformation {
+    tfm["<a href="#transformation"><b>transformation</b></a>"] {
         string target_dataset_key FK
         string transformation_key PK
         string transformation_type
         int transformation_order
         string sql_statement
     }
-    clause_type {
+    clt["<a href="#clause_type"><b>clause_type</b></a>"] {
         string clause_type_key PK
         int clause_order
         string clause_type_name
     }
-    clause {
+    cls["<a href="#clause"><b>clause</b></a>"] {
         string transformation_key FK
         string clause_key PK
         int clause_order
         string clause_type_key FK
         string clause_sql_text
     }
-    utilized_dataset {
+    uds["<a href="#utilized_dataset"><b>utilized_dataset</b></a>"] {
         string clause_key FK
         string join_type
         string source_dataset_key FK
         string source_dataset_alias
         string utilized_dataset_key PK
     }
-    utilized_attribute {
+    uat["<a href="#utilized_attribute"><b>utilized_attribute</b></a>"] {
         string utilized_attribute_key PK
         string utilized_dataset_key FK
         string clause_key FK
         string source_attribute_key FK
     }
-    attribute_mapping {
+    map["<a href="#attribute_mapping"><b>attribute_mapping</b></a>"] {
         string attribute_mapping_key PK
         string clause_key FK
         string target_attribute_key FK
     }
-```
-***Entity Relationship Diagram***
 
-### `notebook`
+classDef table stroke-width:3px
+classDef view  stroke-width:3px,stroke-dasharray: 1 1
+```
+
+</details>
+
+### [`notebook`](#mermaid)
 
 Registry of notebooks where datasets, clauses, and transformations are defined.
 
@@ -146,7 +154,7 @@ Registry of notebooks where datasets, clauses, and transformations are defined.
         /* -------- */
         /* Notebook */
         /* -------- */
-        create or replace temporary view tmp_notebook as select nbk.notebook_path, nbk.notebook_name, nbk.notebook_extension, nbk.notebook_language from ( values 
+        create or replace temporary view tmp_notebook AS select nbk.notebook_path, nbk.notebook_name, nbk.notebook_extension, nbk.notebook_language from ( values 
             -------------------------------------------------------------------
             (   /* Property name      -- Property Value */
                 /* notebook_path      */ '/path/to/notebook1',
@@ -155,13 +163,13 @@ Registry of notebooks where datasets, clauses, and transformations are defined.
                 /* notebook_language  */ 'SQL'
             )
             -------------------------------------------------------------------
-        ) as nbk (notebook_path, notebook_name, notebook_extension, notebook_language);
+        ) AS nbk (notebook_path, notebook_name, notebook_extension, notebook_language);
 
     ```
 
     </details>
 
-### `dataset`
+### [`dataset`](#mermaid)
 
 Generic registry of every dataset (table/view) known to the lineage model, regardless of whether it is used as a source, a target, or both. A dataset is not just only the physical table or view, but also a logical entity that can participate in multiple transformations, think of the temporal views, derived tables that are temporary created in a notebook and later dropped, yet still maintaining their transformation. Transformation/Queries themselves may have complext logic that is defined in CTEs (Common Table Expressions) or sub-queries in the FROM/JOIN clauses. Basically everthing that starts with `SELECT` is considered a dataset in the lineage model. This approach ensures that all intermediate and derived datasets are tracked, providing a complete picture of the data flow and dependencies within the system. This comprehensive tracking allows for better impact analysis, debugging, and optimization of data pipelines, as well as ensuring compliance with data governance policies. It also facilitates the identification of redundant or obsolete datasets, enabling more efficient resource management and data lifecycle governance. In essence, the `dataset` entity serves as the cornerstone of the technical data lineage model, capturing both the physical and logical aspects of data assets across the entire data ecosystem. By maintaining this level of granularity, organizations can achieve a high degree of transparency and control over their data assets, ultimately leading to more reliable and trustworthy data-driven decision-making.
 
@@ -203,7 +211,7 @@ Generic registry of every dataset (table/view) known to the lineage model, regar
         /* -------- */
         /* Datasets */
         /* -------- */
-        create or replace temporary view tmp_dataset as select dst.dataset_key, dst.dataset_name, dst.dataset_type, dst.dataset_nature, dst.dataset_table_name, dst.dataset_table_catalog, dst.dataset_table_schema, dst.dataset_cte_of_dataset_key, dst.is_target_dataset, dst.is_source_dataset from ( values 
+        create or replace temporary view tmp_dataset AS select dst.dataset_key, dst.dataset_name, dst.dataset_type, dst.dataset_nature, dst.dataset_table_name, dst.dataset_table_catalog, dst.dataset_table_schema, dst.dataset_cte_of_dataset_key, dst.is_target_dataset, dst.is_source_dataset from ( values 
                 -------------------------------------------------------------------
                 (
                     /* dataset_key                */ 1,
@@ -278,12 +286,12 @@ Generic registry of every dataset (table/view) known to the lineage model, regar
                     /* is_source_dataset          */ true
                 )
                 -------------------------------------------------------------------
-            ) as dst (dataset_key, dataset_name, dataset_type, dataset_nature, dataset_table_name, dataset_table_catalog, dataset_table_schema, dataset_cte_of_dataset_key, is_target_dataset, is_source_dataset);
+            ) AS dst (dataset_key, dataset_name, dataset_type, dataset_nature, dataset_table_name, dataset_table_catalog, dataset_table_schema, dataset_cte_of_dataset_key, is_target_dataset, is_source_dataset);
     ```
 
     </details>
 
-#### `source_dataset`
+#### [`source_dataset`](#mermaid)
 
 View where `is_source_dataset` is true, representing a role entity that marks a `dataset` as a source (input) used by one or more transformations. This is modeled as a separate role entity to allow for the possibility of a dataset being both a source and a target in different transformations, enabling more complex lineage tracking. bye having a separate column named `target_dataset_key` relationship with the model can maintain naming conventions, giving columns clean purpose and meaning.
 
@@ -292,7 +300,7 @@ View where `is_source_dataset` is true, representing a role entity that marks a 
 | `dataset_key` | Identifies the underlying generic dataset. | FK | `dataset.dataset_key` |
 | `source_dataset_key` | Unique identifier of this source-dataset role record. | PK | - |
 
-#### `target_dataset`
+#### [`target_dataset`](#mermaid)
 
 View where `is_target_dataset` is true, representing a role entity that marks a `dataset` as the target (output) of one or more transformations. A dataset used as a target can later also be used as a source in subsequent transformations (represented separately via `source_dataset`). This is modeled as a separate role entity to allow for the possibility of a dataset being both a source and a target in different transformations, enabling more complex lineage tracking. bye having a separate column named `target_dataset_key` relationship with the model can maintain naming conventions, giving columns clean purpose and meaning.
 
@@ -301,7 +309,7 @@ View where `is_target_dataset` is true, representing a role entity that marks a 
 | `dataset_key` | Identifies the underlying generic dataset. | FK | `dataset.dataset_key` |
 | `target_dataset_key` | Unique identifier of this target-dataset role record. | PK | - |
 
-### `attribute`
+### [`attribute`](#mermaid)
 
 Generic registry of every attribute (column) belonging to a `dataset`, regardless of whether it is used as a source, a target, or both.
 
@@ -338,7 +346,7 @@ Generic registry of every attribute (column) belonging to a `dataset`, regardles
         /* ---------- */
         /* Attributes */
         /* ---------- */
-        create or replace temporary view tmp_attribute as
+        create or replace temporary view tmp_attribute AS
         select
             att.dataset_key,
             att.attribute_key,
@@ -364,7 +372,7 @@ Generic registry of every attribute (column) belonging to a `dataset`, regardles
                     /* is_target_attribute  */ true,
                     /* is_source_attribute  */ true
                 )
-        ) as att (
+        ) AS att (
             dataset_key,
             attribute_key,
             attribute_column_id,
@@ -377,7 +385,7 @@ Generic registry of every attribute (column) belonging to a `dataset`, regardles
 
     </details>
 
-#### `source_attribute`
+#### [`source_attribute`](#mermaid)
 
 View where is_source_attribute is true, representing a role entity that marks an `attribute` as a source (input) column used in transformations. This is modeled as a separate role entity to allow for the possibility of a dataset being both a source and a target in different transformations, enabling more complex lineage tracking. bye having a separate column named `source_attribute_key` relationship with the model can maintain naming conventions, giving columns clean purpose and meaning.
 
@@ -386,7 +394,7 @@ View where is_source_attribute is true, representing a role entity that marks an
 | `attribute_key` | Identifies the underlying generic attribute. | FK | `attribute.attribute_key` |
 | `source_attribute_key` | Unique identifier of this source-attribute role record. | PK | - |
 
-#### `target_attribute`
+#### [`target_attribute`](mermaid)
 
 View where is_target_attribute is true, representing a role entity that marks an `attribute` as a target (output) column produced by transformations. This is modeled as a separate role entity to allow for the possibility of a dataset being both a source and a target in different transformations, enabling more complex lineage tracking. bye having a separate column named `target_attribute_key` relationship with the model can maintain naming conventions, giving columns clean purpose and meaning.
 
@@ -395,7 +403,7 @@ View where is_target_attribute is true, representing a role entity that marks an
 | `attribute_key` | Identifies the underlying generic attribute. | FK | `attribute.attribute_key` |
 | `target_attribute_key` | Unique identifier of this target-attribute role record. | PK | - |
 
-### `transformation`
+### [`transformation`](#mermaid)
 
 Represents a single data transformation statement (insert, update, delete, merge, or a CTE) that (de-)populates a target dataset. A target dataset can be populated by multiple transformations (e.g. unions or separate CTEs), the transformations can be related to each other through `transformation_parent_key`, forming a hierarchical structure, allowing for the representation of complex SQL logic such as nested CTEs. Every transformation is uniquely related to a target dataset and can have one and only one dataset as its target. However a target dataset can have one or more transformations populating if unions, merges, updates or deletes are involved.
 
@@ -436,7 +444,7 @@ Represents a single data transformation statement (insert, update, delete, merge
         /* --------------- */
         /* Transformations */
         /* --------------- */
-        create or replace temporary view tmp_transformation as
+        create or replace temporary view tmp_transformation AS
         select
             trn.target_dataset_key,
             trn.transformation_key,
@@ -530,7 +538,7 @@ Represents a single data transformation statement (insert, update, delete, merge
                     /* sql_part_of_transformation */ 'MERGE INTO dataset8 AS target USING dataset11 AS source ON target.id = source.id WHEN MATCHED THEN UPDATE SET status = source.status'
                 )
             -------------------------------------------------------------------
-        ) as trn (
+        ) AS trn (
             target_dataset_key,
             transformation_key,
             transformation_type,
@@ -544,7 +552,7 @@ Represents a single data transformation statement (insert, update, delete, merge
 
     </details>
 
-### `clause`
+### [`clause`](#mermaid)
 
 Represents an individual SQL clause (select/from/where/group by/having) belonging to a `transformation`. Other clause types such as `delete`, `update`, and `merge` are also represented. The `FROM` clause is treated specially because it can reference multiple source datasets. `SELECT` clauses are split into individual columns or expressions for more granular lineage tracking. `WHERE`, `GROUP BY`, and `HAVING` clauses are stored as single records.
 
@@ -592,7 +600,7 @@ For `MERGE` statements, the `ON` clause is stored as a single record. Each `WHEN
         /* ------- */
         /* Clauses */
         /* ------- */
-        create or replace temporary view tmp_clause as
+        create or replace temporary view tmp_clause AS
         select
             cl.transformation_key,
             cl.clause_key,
@@ -671,7 +679,7 @@ For `MERGE` statements, the `ON` clause is stored as a single record. Each `WHEN
                     /* clause_type_key    */ 9,
                     /* clause_sql_text    */ 'status = source.status'
                 )
-        ) as cl (
+        ) AS cl (
             transformation_key,
             clause_key,
             clause_order,
@@ -682,7 +690,7 @@ For `MERGE` statements, the `ON` clause is stored as a single record. Each `WHEN
 
     </details>
 
-### `utilized_dataset`
+### [`utilized_dataset`](#mermaid)
 
 Represents a dataset used as input (via `from`/join) within a `clause`, including the join type and alias used in the transformation.
 
@@ -716,7 +724,7 @@ Represents a dataset used as input (via `from`/join) within a `clause`, includin
         /* ----------------- */
         /* Utilized Datasets */
         /* ----------------- */
-        create or replace temporary view tmp_utilized_dataset as
+        create or replace temporary view tmp_utilized_dataset AS
         select
             ud.clause_key,
             ud.join_type,
@@ -739,7 +747,7 @@ Represents a dataset used as input (via `from`/join) within a `clause`, includin
                     /* source_dataset_alias*/ 'source',
                     /* utilized_dataset_key*/ 4002
                 )
-        ) as ud (
+        ) AS ud (
             clause_key,
             join_type,
             source_dataset_key,
@@ -750,7 +758,7 @@ Represents a dataset used as input (via `from`/join) within a `clause`, includin
 
     </details>
 
-### `utilized_attribute`
+### [`utilized_attribute`](#mermaid)
 
 Represents an attribute (column) used within a `clause` (e.g. a join condition), linked to the `utilized_dataset` that supplies it.
 
@@ -781,7 +789,7 @@ Represents an attribute (column) used within a `clause` (e.g. a join condition),
         /* ------------------- */
         /* Utilized Attributes */
         /* ------------------- */
-        create or replace temporary view tmp_utilized_attribute as
+        create or replace temporary view tmp_utilized_attribute AS
         select
             ua.utilized_attribute_key,
             ua.utilized_dataset_key,
@@ -801,7 +809,7 @@ Represents an attribute (column) used within a `clause` (e.g. a join condition),
                     /* clause_key             */ 2006,
                     /* source_attribute_key   */ 6002
                 )
-        ) as ua (
+        ) AS ua (
             utilized_attribute_key,
             utilized_dataset_key,
             clause_key,
@@ -811,7 +819,7 @@ Represents an attribute (column) used within a `clause` (e.g. a join condition),
 
     </details>
 
-### `attribute_mapping`
+### [`attribute_mapping`](#mermaid)
 
 Represents the mapping between a `clause` (e.g. a select item) and the `target_attribute` it populates.
 
@@ -841,7 +849,7 @@ Represents the mapping between a `clause` (e.g. a select item) and the `target_a
         /* ------------------ */
         /* Attribute Mappings */
         /* ------------------ */
-        create or replace temporary view tmp_attribute_mapping as
+        create or replace temporary view tmp_attribute_mapping AS
         select
             am.attribute_mapping_key,
             am.clause_key,
@@ -863,7 +871,7 @@ Represents the mapping between a `clause` (e.g. a select item) and the `target_a
                     /* clause_key            */ 2006,
                     /* target_attribute_key  */ 8003
                 )
-        ) as am (
+        ) AS am (
             attribute_mapping_key,
             clause_key,
             target_attribute_key
@@ -872,7 +880,7 @@ Represents the mapping between a `clause` (e.g. a select item) and the `target_a
 
     </details>
 
-### `clause_type`
+### [`clause_type`](#mermaid)
 
 Lookup table that classifies the kind of SQL clause represented by a `clause` row.
 
@@ -881,6 +889,8 @@ Lookup table that classifies the kind of SQL clause represented by a `clause` ro
 | `clause_type_key` | Unique identifier of the clause type. | PK | - |
 | `clause_order` | The default/expected ordering of this clause type within a transformation (e.g. from before where before group by). | - | - |
 | `clause_type_name` | The name of the clause type, e.g. `select`, `from`, `where`, `group by`, `having`, howerver other clause like `delete`, `update`, `merge` can also exist. | - | - |
+
+
 
 ## Implementation of Unity Catalog Tables in Databricks
 
@@ -893,3 +903,128 @@ The `information_schema_extented`-schema in Unity Catalog contains tables that s
 Historical lineage tables are stored in the `information_schema_extented`-schema and are identified by the `_his` postfix on the base table name, for example `dataset_his` and `transformation_his`. These tables store historical changes and versions of datasets, clauses, and attributes. This allows tracking the evolution of the technical data lineage over time. For this purpose the `meta`-columns `meta_valid_from`, `meta_valid_to`, and `meta_is_actual` are used to indicate the validity period and the current status of each record.
 
 The historical table set follows the current-state model one to one: `notebook_his`, `dataset_his`, `source_dataset_his`, `target_dataset_his`, `attribute_his`, `source_attribute_his`, `target_attribute_his`, `clause_type_his`, `transformation_his`, `clause_his`, `utilized_dataset_his`, `utilized_attribute_his`, and `attribute_mapping_his`.
+
+## Utilization of Technical Data Lineage
+
+The queries below demonstrate how to utilize the technical data lineage model to track dependencies and changes in attributes and transformations. These could help in understanding the impact of changes in the data lineage and identifying potential issues in data transformations.
+
+### Tracking Upstream Dependencies of Attribute 
+
+Tracking which attributes are used upstream to populate a target attribute. The recursive CTE starts from a target attribute and follows mappings in the reverse data-flow direction:
+
+1. Start from `target_attribute_key`.
+2. Find the `attribute_mapping` records that populate that target attribute.
+3. Resolve the `clause` and `transformation` that own each mapping.
+4. Find `utilized_attribute` records in the clauses of that transformation.
+5. Repeat from each source attribute until no upstream mappings are found.
+
+Set `target_attribute_key` in the `seed` CTE to the attribute role whose upstream dependencies should be inspected.
+
+```sql
+/* Replace information_schema_extented with the Unity Catalog
+   schema where the lineage tables are implemented. */
+with recursive
+seed AS (
+    select
+        8001 AS target_attribute_key
+),
+upstream_lineage (
+    depth,
+    from_attribute_key,
+    attribute_key,
+    source_attribute_key,
+    attribute_mapping_key,
+    clause_key,
+    transformation_key
+) AS (
+    /* Seed: start at the requested target attribute. */
+    select
+        0 AS depth,
+        null AS from_attribute_key,
+        tat.attribute_key,
+        null AS source_attribute_key,
+        null AS attribute_mapping_key,
+        null AS clause_key,
+        null AS transformation_key
+    from seed AS s
+    join information_schema_extented.target_attribute AS tat
+      on tat.target_attribute_key = s.target_attribute_key
+
+    union all
+
+    /* Follow the target attribute back through attribute mappings,
+       then find all attributes utilized by that transformation. */
+    select
+        ul.depth + 1,
+        ul.attribute_key AS from_attribute_key,
+        att.attribute_key,
+        uat.source_attribute_key,
+        map.attribute_mapping_key,
+        map.clause_key,
+        tfm.transformation_key
+    from upstream_lineage AS ul
+    join information_schema_extented.target_attribute AS tat
+      on tat.attribute_key = ul.attribute_key
+    join information_schema_extented.attribute_mapping AS map
+      on map.target_attribute_key = tat.target_attribute_key
+    join information_schema_extented.clause AS cls
+      on cls.clause_key = map.clause_key
+    join information_schema_extented.transformation AS tfm
+      on tfm.transformation_key = cls.transformation_key
+    join information_schema_extented.clause AS cls_use
+      on cls_use.transformation_key = tfm.transformation_key
+    join information_schema_extented.utilized_attribute AS uat
+      on uat.clause_key = cls_use.clause_key
+    join information_schema_extented.source_attribute AS sat
+      on sat.source_attribute_key = uat.source_attribute_key
+    join information_schema_extented.attribute AS att
+      on att.attribute_key = sat.attribute_key
+    where ul.depth < 100
+      and att.attribute_key is not null
+      and att.attribute_key <> ul.attribute_key
+)
+select
+    ul.depth,
+    ul.depth = 0 AS is_target_attribute,
+    ul.attribute_mapping_key,
+    ul.transformation_key,
+    ul.clause_key,
+    ul.source_attribute_key,
+    att.attribute_column_name AS attribute_name,
+    dst.dataset_table_catalog,
+    dst.dataset_table_schema,
+    dst.dataset_table_name,
+    dst.dataset_name,
+    dst.dataset_type,
+    dst.dataset_nature,
+    att_from.attribute_column_name AS mapped_from_attribute_name,
+    dst_from.dataset_name AS mapped_from_dataset_name
+from upstream_lineage AS ul
+join information_schema_extented.attribute AS att
+  on att.attribute_key = ul.attribute_key
+join information_schema_extented.dataset AS dst
+  on dst.dataset_key = att.dataset_key
+left join information_schema_extented.attribute AS att_from
+  on att_from.attribute_key = ul.from_attribute_key
+left join information_schema_extented.dataset AS dst_from
+  on dst_from.dataset_key = att_from.dataset_key
+order by ul.depth, ul.attribute_mapping_key, ul.attribute_key;
+```
+
+### Tracking Downstream Dependencies of Attribute
+
+```sql
+
+```
+
+### Determining changes would break a transformation downstream.
+
+```sql
+
+```
+
+### Determiing what changed upstram that broke a transformation downstream.
+
+```sql
+
+```
