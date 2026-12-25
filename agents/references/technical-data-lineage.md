@@ -43,7 +43,7 @@ erDiagram
     cls ||--o{ map : "produces"
     tat ||--o{ map : "is produced by"
 
-    nbk["<a href="#notebook"><b>notebook</b></a>"] {
+    nbk["<a href="#_notebook"><b>notebook</b></a>"] {
         string notebook_key PK
         string notebook_name
         string notebook_path
@@ -124,7 +124,7 @@ classDef view  stroke-width:3px,stroke-dasharray: 1 1
 
 </details>
 
-<a id="notebook"/>
+<a id="_notebook"/>
 
 ### [`notebook`](#mermaid)
 
