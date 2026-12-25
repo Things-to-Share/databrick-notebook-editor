@@ -124,6 +124,8 @@ classDef view  stroke-width:3px,stroke-dasharray: 1 1
 
 </details>
 
+<a id="notebook"/>
+
 ### [`notebook`](#mermaid)
 
 Registry of notebooks where datasets, clauses, and transformations are defined.
