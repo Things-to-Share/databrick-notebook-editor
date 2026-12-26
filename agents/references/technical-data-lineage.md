@@ -148,28 +148,22 @@ Registry of notebooks where datasets, clauses, and transformations are defined.
 
 4. **Extract the notebook metadata.** Determine the file extension and the programming language used by the notebook.
 
-5. **Generate the temporary view.** Create or replace `tmp_notebook` with the extracted `notebook_path`, `notebook_name`, `notebook_extension`, and `notebook_language` values.
+5. **Generate the cell** create if not exists or update cell with json-array for the `notebook`-information.
+    - ***title*** : `Tech. Data Lineage : notebook`
+    - <details><summary><b><i>content template:</b></i> : notebook</summary>
 
-    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for a notebook:</i></summary>
+        ```python
+        notebook = [
+            {
+                "notebook_path"              : "/path/to/notebook1",
+                "notebook_name"              : "notebook1", 
+                "notebook_extension"         : ".sql", 
+                "notebook_language"          : "SQL" 
+            }
+        ]
+        ```
 
-    ```sql
-        /* -------- */
-        /* Notebook */
-        /* -------- */
-        create or replace temporary view tmp_notebook AS select nbk.notebook_path, nbk.notebook_name, nbk.notebook_extension, nbk.notebook_language from ( values 
-            -------------------------------------------------------------------
-            (   /* Property name      -- Property Value */
-                /* notebook_path      */ '/path/to/notebook1',
-                /* notebook_name      */ 'notebook1',
-                /* notebook_extension */ '.sql',
-                /* notebook_language  */ 'SQL'
-            )
-            -------------------------------------------------------------------
-        ) as nbk (notebook_path, notebook_name, notebook_extension, notebook_language);
-
-    ```
-
-    </details>
+        </details>
 
 ### [`dataset`](#mermaid)
 
@@ -205,111 +199,113 @@ Generic registry of every dataset (table/view) known to the lineage model, regar
 
 7. **Set dataset roles.** Determine whether each dataset is used as a source or target in a transformation. Populate `is_source_dataset` and `is_target_dataset` accordingly.
 
-8. **Create the temporary view.** Generate a SQL statement that creates a temporary view containing all datasets with their metadata. This view will serve as the basis for lineage analysis and further processing.
+8. **Generate the cell** create if not exists or update cell with json-array for the `datasets`-information.
+    - ***title*** : `Tech. Data Lineage : datasets`
+    - <details><summary><b><i>content template:</b></i> : datasets</summary>
 
-    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for a notebook:</i></summary>
-
-    ```sql
-        /* -------- */
-        /* Datasets */
-        /* -------- */
-        create or replace temporary view tmp_dataset AS select tmp.dataset_key, tmp.dataset_name, tmp.dataset_type, tmp.dataset_nature, tmp.dataset_table_name, tmp.dataset_table_catalog, tmp.dataset_table_schema, tmp.dataset_cte_of_dataset_key, tmp.is_target_dataset, tmp.is_source_dataset from ( values 
-                -------------------------------------------------------------------
-                (
-                    /* dataset_key                */ 1,
-                    /* dataset_name               */ 'dataset1',
-                    /* dataset_type               */ 'table',
-                    /* dataset_nature             */ 'inbound',
-                    /* dataset_table_name         */ 'table1',
-                    /* dataset_table_catalog      */ 'catalogx',
-                    /* dataset_table_schema       */ 'schemax',
-                    /* dataset_cte_of_dataset_key */ null,
-                    /* is_target_dataset          */ false,
-                    /* is_source_dataset          */ true
-                ),
-                (
-                    /* dataset_key                */ 2,
-                    /* dataset_name               */ 'dataset2',
-                    /* dataset_type               */ 'view',
-                    /* dataset_nature             */ 'persistent',
-                    /* dataset_table_name         */ 'view2',
-                    /* dataset_table_catalog      */ 'catalog2',
-                    /* dataset_table_schema       */ 'schema2',
-                    /* dataset_cte_of_dataset_key */ null,
-                    /* is_target_dataset          */ true,
-                    /* is_source_dataset          */ true
-                ),
-                (
-                    /* dataset_key                */ 3,
-                    /* dataset_name               */ 'dataset3',
-                    /* dataset_type               */ 'view',
-                    /* dataset_nature             */ 'temporary',
-                    /* dataset_table_name         */ 'tmp_view3',
-                    /* dataset_table_catalog      */ 'catalog2',
-                    /* dataset_table_schema       */ 'schema2',
-                    /* dataset_cte_of_dataset_key */ null,
-                    /* is_target_dataset          */ true,
-                    /* is_source_dataset          */ true
-                ),
-                (
-                    /* dataset_key                */ 4,
-                    /* dataset_name               */ 'dataset4',
-                    /* dataset_type               */ 'cte',
-                    /* dataset_nature             */ 'cte',
-                    /* dataset_table_name         */ 'cte_dataset4',
-                    /* dataset_table_catalog      */ 'catalog1',
-                    /* dataset_table_schema       */ 'schema1',
-                    /* dataset_cte_of_dataset_key */ 1,
-                    /* is_target_dataset          */ false,
-                    /* is_source_dataset          */ false
-                ),
-                (
-                    /* dataset_key                */ 5,
-                    /* dataset_name               */ 'dataset5',
-                    /* dataset_type               */ 'cte',
-                    /* dataset_nature             */ 'cte',
-                    /* dataset_table_name         */ 'cte_dataset5',
-                    /* dataset_table_catalog      */ 'catalog2',
-                    /* dataset_table_schema       */ 'schema2',
-                    /* dataset_cte_of_dataset_key */ 2,
-                    /* is_target_dataset          */ false,
-                    /* is_source_dataset          */ false
-                ),
-                (
-                    /* dataset_key                */ 6,
-                    /* dataset_name               */ 'dataset6',
-                    /* dataset_type               */ 'table',
-                    /* dataset_nature             */ 'persistent',
-                    /* dataset_table_name         */ 'table6',
-                    /* dataset_table_catalog      */ 'catalog3',
-                    /* dataset_table_schema       */ 'schema3',
-                    /* dataset_cte_of_dataset_key */ null,
-                    /* is_target_dataset          */ true,
-                    /* is_source_dataset          */ true
-                )
-                -------------------------------------------------------------------
-            ) as tmp (dataset_key, dataset_name, dataset_type, dataset_nature, dataset_table_name, dataset_table_catalog, dataset_table_schema, dataset_cte_of_dataset_key, is_target_dataset, is_source_dataset);
-    ```
-
-    </details>
+        ```python
+        datasets = [
+            {
+                "dataset_key"                : 1,
+                "dataset_name"               : "dataset1",
+                "dataset_type"               : "table",
+                "dataset_nature"             : "inbound",
+                "dataset_table_name"         : "table1",
+                "dataset_table_catalog"      : "catalogx",
+                "dataset_table_schema"       : "schemax",
+                "dataset_cte_of_dataset_key" : None,
+                "is_target_dataset"          : False,
+                "is_source_dataset"          : True
+            },
+            {
+                "dataset_key"                : 2,
+                "dataset_name"               : "dataset2",
+                "dataset_type"               : "view",
+                "dataset_nature"             : "persistent",
+                "dataset_table_name"         : "view2",
+                "dataset_table_catalog"      : "catalog2",
+                "dataset_table_schema"       : "schema2",
+                "dataset_cte_of_dataset_key" : None,
+                "is_target_dataset"          : True,
+                "is_source_dataset"          : True
+            },
+            {
+                "dataset_key"                : 3,
+                "dataset_name"               : "dataset3",
+                "dataset_type"               : "view",
+                "dataset_nature"             : "temporary",
+                "dataset_table_name"         : "tmp_view3",
+                "dataset_table_catalog"      : "catalog2",
+                "dataset_table_schema"       : "schema2",
+                "dataset_cte_of_dataset_key" : None,
+                "is_target_dataset"          : True,
+                "is_source_dataset"          : True
+            },
+            {
+                "dataset_key"                : 4,
+                "dataset_name"               : "dataset4",
+                "dataset_type"               : "cte",
+                "dataset_nature"             : "cte",
+                "dataset_table_name"         : "cte_dataset4",
+                "dataset_table_catalog"      : "catalog1",
+                "dataset_table_schema"       : "schema1",
+                "dataset_cte_of_dataset_key" : 1,
+                "is_target_dataset"          : False,
+                "is_source_dataset"          : False
+            },
+            {
+                "dataset_key"                : 5,
+                "dataset_name"               : "dataset5",
+                "dataset_type"               : "cte",
+                "dataset_nature"             : "cte",
+                "dataset_table_name"         : "cte_dataset5",
+                "dataset_table_catalog"      : "catalog2",
+                "dataset_table_schema"       : "schema2",
+                "dataset_cte_of_dataset_key" : 2,
+                "is_target_dataset"          : False,
+                "is_source_dataset"          : False
+            },
+            {
+                "dataset_key"                : 6,
+                "dataset_name"               : "dataset6",
+                "dataset_type"               : "table",
+                "dataset_nature"             : "persistent",
+                "dataset_table_name"         : "table6",
+                "dataset_table_catalog"      : "catalog3",
+                "dataset_table_schema"       : "schema3",
+                "dataset_cte_of_dataset_key" : None,
+                "is_target_dataset"          : True,
+                "is_source_dataset"          : True
+            }
+        ]        
+        ```
+        </details>
 
 #### [`source_dataset`](#mermaid)
 
 View where `is_source_dataset` is true, representing a role entity that marks a `dataset` as a source (input) used by one or more transformations. This is modeled as a separate role entity to allow for the possibility of a dataset being both a source and a target in different transformations, enabling more complex lineage tracking. bye having a separate column named `target_dataset_key` relationship with the model can maintain naming conventions, giving columns clean purpose and meaning.
 
+> <div style="background-color: #646464; padding: 10px; border: 1px solid #red; text-foreground-color: orange; border-radius: 5px;">
+> <strong>IMPORTANT:</strong> when parsing a notebook, the <code>source_dataset</code>-information does NOT need to be explicitly tracked. Does it can be left out.
+> </div>
+
 | Column | Description | Key | References |
 |--------|-------------|-----|------------|
 | `dataset_key` | Identifies the underlying generic dataset. | FK | `dataset.dataset_key` |
-| `source_dataset_key` | Unique identifier of this source-dataset role record. | PK | - |
+| `source_dataset_key` | Unique identifier of this source-dataset role record, equal to the `dataset_key`. | PK | - |
 
 #### [`target_dataset`](#mermaid)
 
 View where `is_target_dataset` is true, representing a role entity that marks a `dataset` as the target (output) of one or more transformations. A dataset used as a target can later also be used as a source in subsequent transformations (represented separately via `source_dataset`). This is modeled as a separate role entity to allow for the possibility of a dataset being both a source and a target in different transformations, enabling more complex lineage tracking. bye having a separate column named `target_dataset_key` relationship with the model can maintain naming conventions, giving columns clean purpose and meaning.
 
+> <div style="background-color: #646464; padding: 10px; border: 1px solid #red; text-foreground-color: orange; border-radius: 5px;">
+> <strong>IMPORTANT:</strong> when parsing a notebook, the <code>target_dataset</code>-information does NOT need to be explicitly tracked. Does it can be left out.
+> </div>
+
 | Column | Description | Key | References |
 |--------|-------------|-----|------------|
 | `dataset_key` | Identifies the underlying generic dataset. | FK | `dataset.dataset_key` |
-| `target_dataset_key` | Unique identifier of this target-dataset role record. | PK | - |
+| `target_dataset_key` | Unique identifier of this target-dataset role record, equal to the `dataset_key`. | PK | - |
 
 ### [`attribute`](#mermaid)
 
@@ -340,53 +336,59 @@ Generic registry of every attribute (column) belonging to a `dataset`, regardles
 
 7. **Determine target attributes.** Set `is_target_attribute` to `true` when the column is created or updated by a transformation, such as in an `INSERT`, `UPDATE`, `MERGE`, CTE output, sub-query output or the `SELECT`-clause of a `create table/view as select`-statement.
 
-8. **Generate the temporary view.** Create or replace `tmp_attribute` with all attribute metadata and source/target indicators.
+8. **Generate the cell** create if not exists or update cell with json-array for the `attributes`-information.
+    - ***title*** : `Tech. Data Lineage : attributes`
+    - <details><summary><b><i>content template:</b></i> : attributes</summary>
 
-    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for attributes:</i></summary>
+        ```python
+            attributes = [
+                {
+                    "dataset_key"                : 1,
+                    "attribute_key"              : 1001,
+                    "attribute_column_name"      : "customer_id",
+                    "attribute_ordering"         : 1,
+                    "is_target_attribute"        : False,
+                    "is_source_attribute"        : True
+                },
+                {
+                    "dataset_key"                : 2,
+                    "attribute_key"              : 2001,
+                    "attribute_column_name"      : "customer_id",
+                    "attribute_ordering"         : 1,
+                    "is_target_attribute"        : True,
+                    "is_source_attribute"        : True
+                }
+            ]
+        ```
 
-    ```sql
-        /* ---------- */
-        /* Attributes */
-        /* ---------- */
-        create or replace temporary view tmp_attribute as select tmp.dataset_key, tmp.attribute_key, tmp.attribute_column_name, tmp.attribute_ordering, tmp.is_target_attribute, tmp.is_source_attribute from ( values
-            (
-                /* dataset_key          */ 1,
-                /* attribute_key        */ 1001,
-                /* attribute_column_name*/ 'customer_id',
-                /* attribute_ordering   */ 1,
-                /* is_target_attribute  */ false,
-                /* is_source_attribute  */ true
-            ),
-            (
-                /* dataset_key          */ 2,
-                /* attribute_key        */ 2001,
-                /* attribute_column_name*/ 'customer_id',
-                /* attribute_ordering   */ 1,
-                /* is_target_attribute  */ true,
-                /* is_source_attribute  */ true
-            )
-        ) as tmp (dataset_key, attribute_key, attribute_column_id, attribute_column_name, attribute_ordering, is_target_attribute, is_source_attribute );
-    ```
-
-    </details>
+        </details>
 
 #### [`source_attribute`](#mermaid)
 
 View where is_source_attribute is true, representing a role entity that marks an `attribute` as a source (input) column used in transformations. This is modeled as a separate role entity to allow for the possibility of a dataset being both a source and a target in different transformations, enabling more complex lineage tracking. bye having a separate column named `source_attribute_key` relationship with the model can maintain naming conventions, giving columns clean purpose and meaning.
 
+> <div style="background-color: #646464; padding: 10px; border: 1px solid #red; text-foreground-color: orange; border-radius: 5px;">
+> <strong>IMPORTANT:</strong> when parsing a notebook, the <code>source_attribute</code>-information does NOT need to be explicitly tracked. Does it can be left out.
+> </div>
+
 | Column | Description | Key | References |
 |--------|-------------|-----|------------|
 | `attribute_key` | Identifies the underlying generic attribute. | FK | `attribute.attribute_key` |
-| `source_attribute_key` | Unique identifier of this source-attribute role record. | PK | - |
+| `source_attribute_key` | Unique identifier of this source-attribute role record, equal to the `attribute_key`. | PK | - |
 
 #### [`target_attribute`](mermaid)
 
 View where is_target_attribute is true, representing a role entity that marks an `attribute` as a target (output) column produced by transformations. This is modeled as a separate role entity to allow for the possibility of a dataset being both a source and a target in different transformations, enabling more complex lineage tracking. bye having a separate column named `target_attribute_key` relationship with the model can maintain naming conventions, giving columns clean purpose and meaning.
 
+> <div style="background-color: #646464; padding: 10px; border: 1px solid #red; text-foreground-color: orange; border-radius: 5px;">
+> <strong>IMPORTANT:</strong> when parsing a notebook, the <code>target_attribute</code>-information does NOT need to be explicitly tracked. Does it can be left out.
+> </div>
+
 | Column | Description | Key | References |
 |--------|-------------|-----|------------|
 | `attribute_key` | Identifies the underlying generic attribute. | FK | `attribute.attribute_key` |
-| `target_attribute_key` | Unique identifier of this target-attribute role record. | PK | - |
+| `target_attribute_key` | Unique identifier of this target-attribute role record, equal to the `attribute_key`. | PK | - |
+
 
 ### [`transformation`](#mermaid)
 
@@ -421,96 +423,93 @@ Represents a single data transformation statement (insert, update, delete, merge
 
 8. **Preserve the transformation SQL.** Populate `sql_part_of_transformation` with the exact SQL fragment that implements the transformation, while preserving important formatting and identifiers.
 
-9. **Generate the temporary view.** Create or replace `tmp_transformation` with the target dataset, key, type, order, union metadata, group, and SQL text fields.
+9. **Generate the cell** create if not exists or update cell with json-array for the `transformations`-information.
+    - ***title*** : `Tech. Data Lineage : transformations`
+    - <details><summary><b><i>content template:</b></i> : transformations</summary>
 
-    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for transformations:</i></summary>
-
-    ```sql
-        /* --------------- */
-        /* Transformations */
-        /* --------------- */
-        create or replace temporary view tmp_transformation as select tmp.target_dataset_key, tmp.transformation_key, tmp.transformation_type, tmp.transformation_order, tmp.is_part_of_union, tmp.union_type, tmp.transformation_group, tmp.sql_part_of_transformation from ( values
-            (
-                /* target_dataset_key         */ 1,
-                /* transformation_key         */ 1001,
-                /* transformation_type        */ 'insert',
-                /* transformation_order       */ 1,
-                /* is_part_of_union           */ false,
-                /* union_type                 */ null,
-                /* transformation_group       */ null,
-                /* sql_part_of_transformation */ 'SELECT * FROM dataset2'
-            ),
-            (
-                /* target_dataset_key         */ 2,
-                /* transformation_key         */ 1002,
-                /* transformation_type        */ 'insert',
-                /* transformation_order       */ 1,
-                /* is_part_of_union           */ false,
-                /* union_type                 */ null,
-                /* transformation_group       */ null,
-                /* sql_part_of_transformation */ 'SELECT * FROM dataset3'
-            ),
-            (
-                /* target_dataset_key         */ 3,
-                /* transformation_key         */ 1003,
-                /* transformation_type        */ 'insert',
-                /* transformation_order       */ 1,
-                /* is_part_of_union           */ true,
-                /* union_type                 */ 'union all',
-                /* transformation_group       */ 'group1',
-                /* sql_part_of_transformation */ 'SELECT * FROM dataset4'
-            ),
-            (
-                /* target_dataset_key         */ 3,
-                /* transformation_key         */ 1004,
-                /* transformation_type        */ 'insert',
-                /* transformation_order       */ 2,
-                /* is_part_of_union           */ true,
-                /* union_type                 */ 'union all',
-                /* transformation_group       */ 'group1',
-                /* sql_part_of_transformation */ 'SELECT * FROM dataset6'
-            ),
-            (
-                /* target_dataset_key         */ 5,
-                /* transformation_key         */ 1005,
-                /* transformation_type        */ 'cte',
-                /* transformation_order       */ 1,
-                /* is_part_of_union           */ false,
-                /* union_type                 */ null,
-                /* transformation_group       */ null,
-                /* sql_part_of_transformation */ 'SELECT * FROM dataset8'
-            ),
-            (
-                /* target_dataset_key         */ 6,
-                /* transformation_key         */ 1006,
-                /* transformation_type        */ 'cte',
-                /* transformation_order       */ 2,
-                /* is_part_of_union           */ false,
-                /* union_type                 */ null,
-                /* transformation_group       */ null,
-                /* sql_part_of_transformation */ 'SELECT * FROM dataset9'
-            ),
-            (
-                /* target_dataset_key         */ 7,
-                /* transformation_key         */ 1007,
-                /* transformation_type        */ 'update',
-                /* transformation_order       */ 1,
-                /* is_part_of_union           */ false,
-                /* union_type                 */ null,
-                /* transformation_group       */ null,
-                /* sql_part_of_transformation */ 'UPDATE dataset7 SET status = dataset10.status FROM dataset10 WHERE dataset7.id = dataset10.id'
-            ),
-            (
-                /* target_dataset_key         */ 8,
-                /* transformation_key         */ 1008,
-                /* transformation_type        */ 'merge',
-                /* transformation_order       */ 1,
-                /* is_part_of_union           */ false,
-                /* union_type                 */ null,
-                /* transformation_group       */ 'merge_group1',
-                /* sql_part_of_transformation */ 'MERGE INTO dataset8 AS target USING dataset11 AS source ON target.id = source.id WHEN MATCHED THEN UPDATE SET status = source.status'
-            )
-        ) as tmp ( target_dataset_key, transformation_key, transformation_type, transformation_order, is_part_of_union, union_type, transformation_group, sql_part_of_transformation );
+        ```python
+        transformations = [
+            {
+                "target_dataset_key"         : 1,
+                "transformation_key"         : 1001,
+                "transformation_type"        : "insert",
+                "transformation_order"       : 1,
+                "is_part_of_union"           : False,
+                "union_type"                 : None,
+                "transformation_group"       : None,
+                "sql_part_of_transformation" : "SELECT * FROM dataset2"
+            },
+            {
+                "target_dataset_key"         : 2,
+                "transformation_key"         : 1002,
+                "transformation_type"        : "insert",
+                "transformation_order"       : 1,
+                "is_part_of_union"           : False,
+                "union_type"                 : None,
+                "transformation_group"       : None,
+                "sql_part_of_transformation" : "SELECT * FROM dataset3"
+            },
+            {
+                "target_dataset_key"         : 3,
+                "transformation_key"         : 1003,
+                "transformation_type"        : "insert",
+                "transformation_order"       : 1,
+                "is_part_of_union"           : True,
+                "union_type"                 : "union all",
+                "transformation_group"       : "group1",
+                "sql_part_of_transformation" : "SELECT * FROM dataset4"
+            },
+            {
+                "target_dataset_key"         : 3,
+                "transformation_key"         : 1004,
+                "transformation_type"        : "insert",
+                "transformation_order"       : 2,
+                "is_part_of_union"           : True,
+                "union_type"                 : "union all",
+                "transformation_group"       : "group1",
+                "sql_part_of_transformation" : "SELECT * FROM dataset6"
+            },
+            {
+                "target_dataset_key"         : 5,
+                "transformation_key"         : 1005,
+                "transformation_type"        : "cte",
+                "transformation_order"       : 1,
+                "is_part_of_union"           : False,
+                "union_type"                 : None,
+                "transformation_group"       : None,
+                "sql_part_of_transformation" : "SELECT * FROM dataset8"
+            },
+            {
+                "target_dataset_key"         : 6,
+                "transformation_key"         : 1006,
+                "transformation_type"        : "cte",
+                "transformation_order"       : 2,
+                "is_part_of_union"           : False,
+                "union_type"                 : None,
+                "transformation_group"       : None,
+                "sql_part_of_transformation" : "SELECT * FROM dataset9"
+            },
+            {
+                "target_dataset_key"         : 7,
+                "transformation_key"         : 1007,
+                "transformation_type"        : "update",
+                "transformation_order"       : 1,
+                "is_part_of_union"           : False,
+                "union_type"                 : None,
+                "transformation_group"       : None,
+                "sql_part_of_transformation" : "UPDATE dataset7 SET status = dataset10.status FROM dataset10 WHERE dataset7.id = dataset10.id"
+            },
+            {
+                "target_dataset_key"         : 8,
+                "transformation_key"         : 1008,
+                "transformation_type"        : "merge",
+                "transformation_order"       : 1,
+                "is_part_of_union"           : False,
+                "union_type"                 : None,
+                "transformation_group"       : "merge_group1",
+                "sql_part_of_transformation" : "MERGE INTO dataset8 AS target USING dataset11 AS source ON target.id = source.id WHEN MATCHED THEN UPDATE SET status = source.status"
+            }
+        ]
     ```
 
     </details>
@@ -555,87 +554,84 @@ For `MERGE` statements, the `ON` clause is stored as a single record. Each `WHEN
 
 11. **Preserve clause SQL.** Populate `clause_sql_text` with the raw SQL fragment belonging to the clause without changing its meaning or identifiers.
 
-12. **Generate the temporary view.** Create or replace `tmp_clause` with the transformation key, clause key, ordering, clause type, and clause SQL text fields.
+12. **Generate the cell** create if not exists or update cell with json-array for the `clauses`-information.
+    - ***title*** : `Tech. Data Lineage : clauses`
+    - <details><summary><b><i>content template:</b></i> : clauses</summary>
 
-    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for clauses:</i></summary>
-
-    ```sql
-        /* ------- */
-        /* Clauses */
-        /* ------- */
-        create or replace temporary view tmp_clause as select tmp.transformation_key, tmp.clause_key, tmp.clause_order, tmp.clause_type_key, tmp.clause_sql_text from ( values
-            (
-                /* transformation_key */ 1002,
-                /* clause_key         */ 2001,
-                /* clause_order       */ 1,
-                /* clause_type_key    */ 1,
-                /* clause_sql_text    */ 'INSERT INTO dataset2'
-            ),
-            (
-                /* transformation_key */ 1002,
-                /* clause_key         */ 2002,
-                /* clause_order       */ 2,
-                /* clause_type_key    */ 2,
-                /* clause_sql_text    */ 'FROM dataset3'
-            ),
-            (
-                /* transformation_key */ 1002,
-                /* clause_key         */ 2003,
-                /* clause_order       */ 3,
-                /* clause_type_key    */ 1,
-                /* clause_sql_text    */ '*'
-            ),
-            (
-                /* transformation_key */ 1007,
-                /* clause_key         */ 2004,
-                /* clause_order       */ 1,
-                /* clause_type_key    */ 7,
-                /* clause_sql_text    */ 'UPDATE dataset7'
-            ),
-            (
-                /* transformation_key */ 1007,
-                /* clause_key         */ 2005,
-                /* clause_order       */ 2,
-                /* clause_type_key    */ 9,
-                /* clause_sql_text    */ 'status = dataset10.status'
-            ),
-            (
-                /* transformation_key */ 1007,
-                /* clause_key         */ 2006,
-                /* clause_order       */ 3,
-                /* clause_type_key    */ 3,
-                /* clause_sql_text    */ 'dataset7.id = dataset10.id'
-            ),
-            (
-                /* transformation_key */ 1008,
-                /* clause_key         */ 2007,
-                /* clause_order       */ 1,
-                /* clause_type_key    */ 8,
-                /* clause_sql_text    */ 'MERGE INTO dataset8 AS target USING dataset11 AS source'
-            ),
-            (
-                /* transformation_key */ 1008,
-                /* clause_key         */ 2008,
-                /* clause_order       */ 2,
-                /* clause_type_key    */ 10,
-                /* clause_sql_text    */ 'ON target.id = source.id'
-            ),
-            (
-                /* transformation_key */ 1008,
-                /* clause_key         */ 2009,
-                /* clause_order       */ 3,
-                /* clause_type_key    */ 11,
-                /* clause_sql_text    */ 'WHEN MATCHED THEN UPDATE'
-            ),
-            (
-                /* transformation_key */ 1008,
-                /* clause_key         */ 2010,
-                /* clause_order       */ 4,
-                /* clause_type_key    */ 9,
-                /* clause_sql_text    */ 'status = source.status'
-            )
-        ) as tmp ( transformation_key, clause_key, clause_order, clause_type_key, clause_sql_text );
-    ```
+        ```python
+        clauses = [
+            {
+                "transformation_key"         : 1002,
+                "clause_key"                 : 2001,
+                "clause_order"               : 1,
+                "clause_type_key"            : 1,
+                "clause_sql_text"            : "INSERT INTO dataset2"
+            },
+            {
+                "transformation_key"         : 1002,
+                "clause_key"                 : 2002,
+                "clause_order"               : 2,
+                "clause_type_key"            : 2,
+                "clause_sql_text"            : "FROM dataset3"
+            },
+            {
+                "transformation_key"         : 1002,
+                "clause_key"                 : 2003,
+                "clause_order"               : 3,
+                "clause_type_key"            : 1,
+                "clause_sql_text"            : "*"
+            },
+            {
+                "transformation_key"         : 1007,
+                "clause_key"                 : 2004,
+                "clause_order"               : 1,
+                "clause_type_key"            : 7,
+                "clause_sql_text"            : "UPDATE dataset7"
+            },
+            {
+                "transformation_key"         : 1007,
+                "clause_key"                 : 2005,
+                "clause_order"               : 2,
+                "clause_type_key"            : 9,
+                "clause_sql_text"            : "status = dataset10.status"
+            },
+            {
+                "transformation_key"         : 1007,
+                "clause_key"                 : 2006,
+                "clause_order"               : 3,
+                "clause_type_key"            : 3,
+                "clause_sql_text"            : "dataset7.id = dataset10.id"
+            },
+            {
+                "transformation_key"         : 1008,
+                "clause_key"                 : 2007,
+                "clause_order"               : 1,
+                "clause_type_key"            : 8,
+                "clause_sql_text"            : "MERGE INTO dataset8 AS target USING dataset11 AS source"
+            },
+            {
+                "transformation_key"         : 1008,
+                "clause_key"                 : 2008,
+                "clause_order"               : 2,
+                "clause_type_key"            : 10,
+                "clause_sql_text"            : "ON target.id = source.id"
+            },
+            {
+                "transformation_key"         : 1008,
+                "clause_key"                 : 2009,
+                "clause_order"               : 3,
+                "clause_type_key"            : 11,
+                "clause_sql_text"            : "WHEN MATCHED THEN UPDATE"
+            },
+            {
+                "transformation_key"         : 1008,
+                "clause_key"                 : 2010,
+                "clause_order"               : 4,
+                "clause_type_key"            : 9,
+                "clause_sql_text"            : "status = source.status"
+            }
+        ]
+        ```
 
     </details>
 
@@ -665,31 +661,28 @@ Represents a dataset used as input (via `from`/join) within a `clause`, includin
 
 6. **Assign utilized-dataset keys.** Generate a unique `utilized_dataset_key` for each source-dataset use.
 
-7. **Generate the temporary view.** Create or replace `tmp_utilized_dataset` with the clause, join type, source-dataset role, alias, and utilized-dataset key fields.
+7. **Generate the cell** create if not exists or update cell with json-array for the `utilized_datasets`-information.
+    - ***title*** : `Tech. Data Lineage : utilized_datasets`
+    - <details><summary><b><i>content template:</b></i> : utilized_datasets</summary>
 
-    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for utilized datasets:</i></summary>
-
-    ```sql
-        /* ----------------- */
-        /* Utilized Datasets */
-        /* ----------------- */
-        create or replace temporary view tmp_utilized_dataset as select tmp.clause_key, tmp.join_type, tmp.source_dataset_key, tmp.source_dataset_alias, tmp.utilized_dataset_key from ( values
-            (
-                /* clause_key          */ 2002,
-                /* join_type           */ 'from',
-                /* source_dataset_key  */ 3001,
-                /* source_dataset_alias*/ 'src',
-                /* utilized_dataset_key*/ 4001
-            ),
-            (
-                /* clause_key          */ 2006,
-                /* join_type           */ 'inner',
-                /* source_dataset_key  */ 3002,
-                /* source_dataset_alias*/ 'source',
-                /* utilized_dataset_key*/ 4002
-            )
-        ) as tmp ( clause_key, join_type, source_dataset_key, source_dataset_alias, utilized_dataset_key );
-    ```
+        ```python
+        utilized_datasets = [
+            {
+                "clause_key"                 : 2002,
+                "join_type"                  : "from",
+                "source_dataset_key"         : 3001,
+                "source_dataset_alias"       : "src",
+                "utilized_dataset_key"       : 4001
+            },
+            {
+                "clause_key"                 : 2006,
+                "join_type"                  : "inner",
+                "source_dataset_key"         : 3002,
+                "source_dataset_alias"       : "source",
+                "utilized_dataset_key"       : 4002
+            }
+        ]
+        ```
 
     </details>
 
@@ -716,29 +709,26 @@ Represents an attribute (column) used within a `clause` (e.g. a join condition),
 
 5. **Assign utilized-attribute keys.** Generate a unique `utilized_attribute_key` for each attribute use.
 
-6. **Generate the temporary view.** Create or replace `tmp_utilized_attribute` with the utilized-dataset, clause, source-attribute, and utilized-attribute key fields.
+6. **Generate the cell** create if not exists or update cell with json-array for the `utilized_attributes`-information.
+    - ***title*** : `Tech. Data Lineage : utilized_attributes`
+    - <details><summary><b><i>content template:</b></i> : utilized_attributes</summary>
 
-    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for utilized attributes:</i></summary>
-
-    ```sql
-        /* ------------------- */
-        /* Utilized Attributes */
-        /* ------------------- */
-        create or replace temporary view tmp_utilized_attribute as select tmp.utilized_attribute_key, tmp.utilized_dataset_key, tmp.clause_key, tmp.source_attribute_key from ( values
-            (
-                /* utilized_attribute_key */ 5001,
-                /* utilized_dataset_key   */ 4001,
-                /* clause_key             */ 2005,
-                /* source_attribute_key   */ 6001
-            ),
-            (
-                /* utilized_attribute_key */ 5002,
-                /* utilized_dataset_key   */ 4002,
-                /* clause_key             */ 2006,
-                /* source_attribute_key   */ 6002
-            )
-        ) as tmp ( utilized_attribute_key, utilized_dataset_key, clause_key, source_attribute_key );
-    ```
+        ```python
+        utilized_attributes = [
+            {
+                "utilized_attribute_key"     : 5001,
+                "utilized_dataset_key"       : 4001,
+                "clause_key"                 : 2005,
+                "source_attribute_key"       : 6001
+            },
+            {
+                "utilized_attribute_key"     : 5002,
+                "utilized_dataset_key"       : 4002,
+                "clause_key"                 : 2006,
+                "source_attribute_key"       : 6002
+            }
+        ]
+        ```
 
     </details>
 
@@ -764,32 +754,29 @@ Represents the mapping between a `clause` (e.g. a select item) and the `target_a
 
 5. **Preserve one row per mapping.** Create a separate mapping record for each target attribute, including expressions that combine multiple source attributes.
 
-6. **Generate the temporary view.** Create or replace `tmp_attribute_mapping` with the mapping key, clause key, and target-attribute key fields.
+6. **Generate the cell** create if not exists or update cell with json-array for the `utilized_attributes`-information.
+    - ***title*** : `Tech. Data Lineage : utilized_attributes`
+    - <details><summary><b><i>content template:</b></i> : utilized_attributes</summary>
 
-    <details><summary><b><i>code snippet</b></i>: <i>for creating a temporary view for attribute mappings:</i></summary>
-
-    ```sql
-        /* ------------------ */
-        /* Attribute Mappings */
-        /* ------------------ */
-        create or replace temporary view tmp_attribute_mapping as select tmp.attribute_mapping_key, tmp.clause_key, tmp.target_attribute_key from ( values
-            (
-                /* attribute_mapping_key */ 7001,
-                /* clause_key            */ 2003,
-                /* target_attribute_key  */ 8001
-            ),
-            (
-                /* attribute_mapping_key */ 7002,
-                /* clause_key            */ 2004,
-                /* target_attribute_key  */ 8002
-            ),
-            (
-                /* attribute_mapping_key */ 7003,
-                /* clause_key            */ 2006,
-                /* target_attribute_key  */ 8003
-            )
-        ) as am ( attribute_mapping_key, clause_key, target_attribute_key );
-    ```
+        ```python
+        attribute_mappings = [
+            {
+                "attribute_mapping_key"      : 7001,
+                "clause_key"                 : 2003,
+                "target_attribute_key"       : 8001
+            },
+            {
+                "attribute_mapping_key"      : 7002,
+                "clause_key"                 : 2004,
+                "target_attribute_key"       : 8002
+            },
+            {
+                "attribute_mapping_key"      : 7003,
+                "clause_key"                 : 2006,
+                "target_attribute_key"       : 8003
+            }
+        ]
+        ```
 
     </details>
 
@@ -802,140 +789,3 @@ Lookup table that classifies the kind of SQL clause represented by a `clause` ro
 | `clause_type_key` | Unique identifier of the clause type. | PK | - |
 | `clause_order` | The default/expected ordering of this clause type within a transformation (e.g. from before where before group by). | - | - |
 | `clause_type_name` | The name of the clause type, e.g. `select`, `from`, `where`, `group by`, `having`, howerver other clause like `delete`, `update`, `merge` can also exist. | - | - |
-
-## Implementation of Unity Catalog Tables in Databricks
-
-### `information_schema_extented`-schema
-
-The `information_schema_extented`-schema in Unity Catalog contains tables that store metadata about datasets, clauses, attributes, and their relationships. Below are the implementations of these tables in Databricks.
-
-### historical-information
-
-Historical lineage tables are stored in the `information_schema_extented`-schema and are identified by the `_his` postfix on the base table name, for example `dataset_his` and `transformation_his`. These tables store historical changes and versions of datasets, clauses, and attributes. This allows tracking the evolution of the technical data lineage over time. For this purpose the `meta`-columns `meta_valid_from`, `meta_valid_to`, and `meta_is_actual` are used to indicate the validity period and the current status of each record.
-
-The historical table set follows the current-state model one to one: `notebook_his`, `dataset_his`, `source_dataset_his`, `target_dataset_his`, `attribute_his`, `source_attribute_his`, `target_attribute_his`, `clause_type_his`, `transformation_his`, `clause_his`, `utilized_dataset_his`, `utilized_attribute_his`, and `attribute_mapping_his`.
-
-## Utilization of Technical Data Lineage
-
-The queries below demonstrate how to utilize the technical data lineage model to track dependencies and changes in attributes and transformations. These could help in understanding the impact of changes in the data lineage and identifying potential issues in data transformations.
-
-### Tracking Upstream Dependencies of Attribute 
-
-Tracking which attributes are used upstream to populate a target attribute. The recursive CTE starts from a target attribute and follows mappings in the reverse data-flow direction:
-
-1. Start from `target_attribute_key`.
-2. Find the `attribute_mapping` records that populate that target attribute.
-3. Resolve the `clause` and `transformation` that own each mapping.
-4. Find `utilized_attribute` records in the clauses of that transformation.
-5. Repeat from each source attribute until no upstream mappings are found.
-
-Set `target_attribute_key` in the `seed` CTE to the attribute role whose upstream dependencies should be inspected.
-
-```sql
-/* Replace information_schema_extented with the Unity Catalog
-   schema where the lineage tables are implemented. */
-with recursive
-seed AS (
-    select
-        8001 AS target_attribute_key
-),
-upstream_lineage (
-    depth,
-    from_attribute_key,
-    attribute_key,
-    source_attribute_key,
-    attribute_mapping_key,
-    clause_key,
-    transformation_key
-) AS (
-    /* Seed: start at the requested target attribute. */
-    select
-        0 AS depth,
-        null AS from_attribute_key,
-        tat.attribute_key,
-        null AS source_attribute_key,
-        null AS attribute_mapping_key,
-        null AS clause_key,
-        null AS transformation_key
-    from seed AS s
-    join information_schema_extented.target_attribute AS tat
-      on tat.target_attribute_key = s.target_attribute_key
-
-    union all
-
-    /* Follow the target attribute back through attribute mappings,
-       then find all attributes utilized by that transformation. */
-    select
-        ul.depth + 1,
-        ul.attribute_key AS from_attribute_key,
-        att.attribute_key,
-        uat.source_attribute_key,
-        map.attribute_mapping_key,
-        map.clause_key,
-        tfm.transformation_key
-    from upstream_lineage AS ul
-    join information_schema_extented.target_attribute AS tat
-      on tat.attribute_key = ul.attribute_key
-    join information_schema_extented.attribute_mapping AS map
-      on map.target_attribute_key = tat.target_attribute_key
-    join information_schema_extented.clause AS cls
-      on cls.clause_key = map.clause_key
-    join information_schema_extented.transformation AS tfm
-      on tfm.transformation_key = cls.transformation_key
-    join information_schema_extented.clause AS cls_use
-      on cls_use.transformation_key = tfm.transformation_key
-    join information_schema_extented.utilized_attribute AS uat
-      on uat.clause_key = cls_use.clause_key
-    join information_schema_extented.source_attribute AS sat
-      on sat.source_attribute_key = uat.source_attribute_key
-    join information_schema_extented.attribute AS att
-      on att.attribute_key = sat.attribute_key
-    where ul.depth < 100
-      and att.attribute_key is not null
-      and att.attribute_key <> ul.attribute_key
-)
-select
-    ul.depth,
-    ul.depth = 0 AS is_target_attribute,
-    ul.attribute_mapping_key,
-    ul.transformation_key,
-    ul.clause_key,
-    ul.source_attribute_key,
-    att.attribute_column_name AS attribute_name,
-    dst.dataset_table_catalog,
-    dst.dataset_table_schema,
-    dst.dataset_table_name,
-    dst.dataset_name,
-    dst.dataset_type,
-    dst.dataset_nature,
-    att_from.attribute_column_name AS mapped_from_attribute_name,
-    dst_from.dataset_name AS mapped_from_dataset_name
-from upstream_lineage AS ul
-join information_schema_extented.attribute AS att
-  on att.attribute_key = ul.attribute_key
-join information_schema_extented.dataset AS dst
-  on dst.dataset_key = att.dataset_key
-left join information_schema_extented.attribute AS att_from
-  on att_from.attribute_key = ul.from_attribute_key
-left join information_schema_extented.dataset AS dst_from
-  on dst_from.dataset_key = att_from.dataset_key
-order by ul.depth, ul.attribute_mapping_key, ul.attribute_key;
-```
-
-### Tracking Downstream Dependencies of Attribute
-
-```sql
-
-```
-
-### Determining changes would break a transformation downstream.
-
-```sql
-
-```
-
-### Determiing what changed upstram that broke a transformation downstream.
-
-```sql
-
-```
