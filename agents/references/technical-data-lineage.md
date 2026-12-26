@@ -6,17 +6,18 @@ To be able determine the technical data lineage, it is essential to have a clear
 
 | Table Name | Description |
 |------------|-------------|
-| `transformation` | A single data transformation (insert, update, delete, merge, or CTE) that populates a target dataset. A dataset can have multiple transformations (e.g. unions, CTEs, separate insert/update statements). |
-| `clause_type` | Lookup table of SQL clause types (e.g. `select`, `from`, `where`, `group by`, `having`) that can be assigned to a `clause`. |
-| `clause` | An individual SQL clause (select/from/where/group by/having) belonging to a `transformation`. |
-| `target_dataset` | Role entity that marks a `dataset` as the target (output) of one or more transformations. |
-| `utilized_dataset` | A dataset used as input (from/join) within a `clause`, including the join type and alias used. |
-| `source_dataset` | Role entity that marks a `dataset` as a source (input) used by one or more transformations. |
+| `notebook` | Overarching notebook that holds the extracted technical data lineage information. |
 | `dataset` | Generic registry of every dataset (table/view) known to the lineage model, holding its catalog, schema/table name, type, and nature. |
-| `utilized_attribute` | An attribute (column) used within a `clause`, linked to the `utilized_dataset` that supplies it. |
-| `source_attribute` | Role entity that marks an `attribute` as a source (input) column used in transformations. |
 | `attribute` | Generic registry of every attribute (column) belonging to a `dataset`. |
+| `transformation` | A single data transformation (insert, update, delete, merge, or CTE) that populates a target dataset. A dataset can have multiple transformations (e.g. unions, CTEs, separate insert/update statements). |
+| `clause` | An individual SQL clause (select/from/where/group by/having) belonging to a `transformation`. |
+| `utilized_dataset` | A dataset used as input (from/join) within a `clause`, including the join type and alias used. |
+| `utilized_attribute` | An attribute (column) used within a `clause`, linked to the `utilized_dataset` that supplies it. |
 | `attribute_mapping` | The mapping between a `clause` (e.g. a select item) and the `target_attribute` it populates. |
+| `clause_type` | Lookup table of SQL clause types (e.g. `select`, `from`, `where`, `group by`, `having`) that can be assigned to a `clause`. |
+| `source_dataset` | Role entity that marks a `dataset` as a source (input) used by one or more transformations. |
+| `target_dataset` | Role entity that marks a `dataset` as the target (output) of one or more transformations. |
+| `source_attribute` | Role entity that marks an `attribute` as a source (input) column used in transformations. |
 | `target_attribute` | Role entity that marks an `attribute` as a target (output) column produced by transformations. |
 
 <details open id="mermaid"><summary><b><i>Entity Relationship Diagram</b></i></summary>
@@ -49,6 +50,7 @@ erDiagram
         string notebook_path
     }
     dst["<a href="#dataset"><b>dataset</b></a>"] {
+        string notebook_key FK
         string dataset_key PK
         string dataset_name
         string dataset_type
@@ -132,7 +134,7 @@ Registry of notebooks where datasets, clauses, and transformations are defined.
 
 | Column | Description | Key | References |
 |--------|-------------|-----|------------|
-| `notebook_id`        | Unique identifier of the notebook. | PK | - |
+| `notebook_key`       | Unique identifier of the `notebook`. | PK | - |
 | `notebook_path`      | The path of the notebook. | - | - |
 | `notebook_name`      | The name of the notebook (without the file extension). | - | - |
 | `notebook_extension` | The file extension of the notebook (e.g., `.sql`, `.py`). | - | - |
@@ -171,8 +173,8 @@ Generic registry of every dataset (table/view) known to the lineage model, regar
 
 | Column | Description | Key | References |
 |--------|-------------|-----|------------|
+| `notebook_key` | Unique identifier of the `notebook`. | FK | `notebook.notebook_key` |
 | `dataset_key` | Unique identifier of the dataset. | PK | - |
-| `dataset_table_id` | The Table ID used to uniquely identify the underlying Unity Catalog table/view. | - | - |
 | `dataset_name` | The descriptive name of the dataset. | - | - |
 | `dataset_type` | The type of dataset, e.g. `table`, `view`, `cte` or `sub-query`.<br><br>***table***: If the dataset is a physical table, if this cannot be directly de-duced from the notebook, and also not from notebooks with in the same src-folder structure, utilized Unity Catalog `system.information_schema.table`;<br><br>***view***: If the dataset is a physical view, if this cannot be directly de-duced from the notebook, and also not from notebooks with in the same src-folder structure, utilized Unity Catalog `system.information_schema.table`; | - | - |
 | `dataset_nature` | The nature of the dataset, e.g. whether it is a `Inbound`, `Temporary` or `Persistent` dataset.<br><br>***inbound***: if dataset is used as source only, mean it is NOT populated or updated in the notebook being parsed. Next to being directly referenced, if is commen pattern to `create or replace (temporary) view` or `create or replace table` in the notebook, these `temporary`-table/view object are dropped in the notebook self or in a related notebook as being part of a job. If naming convention are followed these start with `get_` or `inb_` as prefix. This practice lead to shorter names, catalog and schema can then be omitted, with clean queries as a result, especialy when `inbound`-dataset are referenced multiple times in the notebook. The `inbound`-datasets are typically used as source datasets for transformations, and they are not modified or created within the notebook itself. Filtering is allowed and `temporary` persisting them as well perfomance improvements;<br><br>***persistent***: is a table or view that should remain after the processing is done, these datasets should NOT start with `get_`, `inb_`, `tmp_` or `cte_`, for these prefixes have other purposes. Next these should be created or updated in the notebook, e.g. they are target `datasets`. If dataset with previously mentioned prefixes, have NOT clean clean up operation to remove them, then add warning record to modelling warnings;<br><br>***temporary***: These are dataset with the prefix `tmp_` or `cte_`, regardsless if it is a table or (temporary) view. should a `temporary view` be created without this prefix, then add warning record to modelling warnings. Should a `view` or `table` be created with this prefix and NOT be removed in clean up operation, then add warning record to modelling warnings. These datasets are typically used as intermediate datasets in transformations, and they are not intended to persist beyond the scope of the notebook execution. Dataset that start with `cte` should always be part of a `with`-statement and thus only exist during runtime of the notebook. Should a table or view be created with the prefix `cte_` and NOT be part of a `with`-statement, then add warning record to modelling warnings.| - | - |
@@ -548,7 +550,8 @@ For `MERGE` statements, the `ON` clause is stored as a single record. Each `WHEN
 
 8. **Split `UPDATE` assignments.** Create individual clause records for each column assignment in the `SET` clause. Store the complete `WHERE` clause as one record.
 
-9. **Split `MERGE` components.** Store the `ON` clause as one record and store each `WHEN ... UPDATE` clause as one record. Store every individual assignment within a `WHEN ... UPDATE` clause as one additional record. Store each `WHEN ... INSERT` clause as one record and split its `VALUES` expressions into individual records.
+9. **Split `MERGE` components.** The `MERGE` (into) is one record  representing the `Target`-dataset, the ` USING`-clause will be separated into one record representing the `Source`-dataset (for deducing the `utilized_datasets`);
+Store the `ON` clause as one record and store each `WHEN ... UPDATE` clause as one record. Store every individual assignment within a `WHEN ... UPDATE` clause as one additional record. Store each `WHEN ... INSERT` clause as one record and split its `VALUES` expressions into individual records.
 
 10. **Preserve delete and insert clauses.** Store a `DELETE` clause as a complete clause record and split an `INSERT` target or `VALUES` list according to the individual target or source columns.
 
